@@ -93,20 +93,29 @@ const STAGE_LANDMARKS: Record<
   },
 };
 
-// Coordinates on a 1000x520 SVG map canvas (winding S-curve: Pos 1-4 top left->right, Pos 5-8 bottom right->left)
+// Coordinates on a 1000x520 parchment map canvas (Pos 1-4 top ridge left->right, Pos 5-8 southern islands right->left)
 const MAP_COORDS: Record<LearningStageId, { x: number; y: number; xPct: string; yPct: string }> = {
-  diagnosis: { x: 130, y: 135, xPct: '13%', yPct: '26%' },
-  selfie_superhero: { x: 375, y: 95, xPct: '37.5%', yPct: '18.3%' },
-  character_design: { x: 625, y: 140, xPct: '62.5%', yPct: '26.9%' },
-  storyboard: { x: 870, y: 100, xPct: '87%', yPct: '19.2%' },
-  google_flow: { x: 870, y: 365, xPct: '87%', yPct: '70.2%' },
-  video_editing: { x: 625, y: 405, xPct: '62.5%', yPct: '77.9%' },
-  presentasi: { x: 375, y: 360, xPct: '37.5%', yPct: '69.2%' },
-  evaluasi: { x: 130, y: 395, xPct: '13%', yPct: '76%' },
+  diagnosis: { x: 145, y: 135, xPct: '14.5%', yPct: '26%' },
+  selfie_superhero: { x: 380, y: 95, xPct: '38%', yPct: '18.3%' },
+  character_design: { x: 620, y: 140, xPct: '62%', yPct: '26.9%' },
+  storyboard: { x: 855, y: 100, xPct: '85.5%', yPct: '19.2%' },
+  google_flow: { x: 855, y: 365, xPct: '85.5%', yPct: '70.2%' },
+  video_editing: { x: 620, y: 405, xPct: '62%', yPct: '77.9%' },
+  presentasi: { x: 380, y: 360, xPct: '38%', yPct: '69.2%' },
+  evaluasi: { x: 145, y: 395, xPct: '14.5%', yPct: '76%' },
 };
 
 const FULL_ROUTE_PATH =
-  'M 130 135 C 225 75, 290 85, 375 95 C 465 105, 535 150, 625 140 C 715 130, 795 85, 870 100 C 960 118, 965 335, 870 365 C 785 392, 710 415, 625 405 C 535 395, 465 350, 375 360 C 285 370, 215 410, 130 395';
+  'M 145 135 C 235 78, 295 85, 380 95 C 465 105, 535 150, 620 140 C 705 130, 785 85, 855 100 C 940 118, 945 335, 855 365 C 775 392, 705 415, 620 405 C 535 395, 465 350, 380 360 C 295 370, 225 410, 145 395';
+
+// Subtle golden sparkles near sky/sea margins on the parchment
+const MAP_SPARKLES: { cx: number; cy: number; r: number; delay: number }[] = [
+  { cx: 74, cy: 48, r: 2.0, delay: 0.2 },
+  { cx: 265, cy: 42, r: 1.7, delay: 1.1 },
+  { cx: 500, cy: 36, r: 2.2, delay: 0.6 },
+  { cx: 735, cy: 44, r: 1.8, delay: 1.7 },
+  { cx: 924, cy: 58, r: 2.0, delay: 0.9 },
+];
 
 export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
   stages,
@@ -118,23 +127,21 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
   onNavigateStage,
 }) => {
   const [inspectedStageId, setInspectedStageId] = useState<LearningStageId>(nextStage.id);
+  const [mapImgError, setMapImgError] = useState(false);
 
   const inspectedStage = useMemo(
     () => stages.find((s) => s.id === inspectedStageId) || nextStage,
     [stages, inspectedStageId, nextStage]
   );
 
-  // Active target for the animated explorer marker on the map
   const explorerTargetId =
     completedStages.length >= stages.length ? 'evaluasi' : nextStage.id;
   const explorerCoord = MAP_COORDS[explorerTargetId];
   const explorerColor = activeCharacter?.paletWarna?.[0] || '#FBBF24';
 
-  // Route progress fraction (0.04 min so start beacon shows, 1 when all 8 done)
   const routeProgress = useMemo(() => {
     if (completedStages.length === 0) return 0.04;
     if (completedStages.length >= stages.length) return 1;
-    // Find furthest sequential/highest index reached
     let furthestIndex = 0;
     stages.forEach((s, i) => {
       if (completedStages.includes(s.id)) furthestIndex = i;
@@ -148,311 +155,413 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* DESKTOP / TABLET ANIMATED TOPOGRAPHIC EXPEDITION MAP (md+) */}
-      <div className="hidden md:block relative rounded-2xl overflow-hidden border border-white/15 bg-[#070B14] h-[520px] select-none">
-        {/* Background Topographic Cartography, Mountains, Ocean & Animated Route SVG */}
-        <svg
-          viewBox="0 0 1000 520"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full pointer-events-none"
-        >
-          <defs>
-            <radialGradient id="mapOceanGlow" cx="50%" cy="50%" r="70%">
-              <stop offset="0%" stopColor="#0F1F3D" stopOpacity="0.95" />
-              <stop offset="65%" stopColor="#081020" stopOpacity="0.98" />
-              <stop offset="100%" stopColor="#050811" stopOpacity="1" />
-            </radialGradient>
-            <linearGradient id="routeActiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#34D399" />
-              <stop offset="55%" stopColor="#38BDF8" />
-              <stop offset="100%" stopColor="#FBBF24" />
-            </linearGradient>
-            <linearGradient id="mountainGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#1E3A5F" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#0B1324" stopOpacity="0.05" />
-            </linearGradient>
-          </defs>
+      {/* DESKTOP / TABLET REAL PARCHMENT PAPER EXPEDITION MAP (md+) */}
+      <div className="hidden md:block rounded-2xl overflow-hidden border-2 border-[#7C5329]/70 bg-[#E6D3AE] shadow-[0_18px_50px_rgba(0,0,0,0.55)] select-none">
+        <div className="relative h-[535px] overflow-hidden bg-gradient-to-br from-[#EFE1C4] via-[#E3CEA4] to-[#D4B987]">
+          {/* Real Generated Vintage Parchment Paper Map Artwork */}
+          {!mapImgError && (
+            <img
+              src="/src/assets/images/parchment_adventure_map_1797394997293.jpg"
+              alt="Peta kertas perkamen petualangan kepulauan Banyuwangi"
+              onError={() => setMapImgError(true)}
+              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+            />
+          )}
 
-          {/* Deep Ocean / Archipelago Canvas */}
-          <rect width="1000" height="520" fill="url(#mapOceanGlow)" />
-
-          {/* Subtle Nautical Latitude / Longitude Map Grid */}
-          <g stroke="rgba(148,163,184,0.08)" strokeWidth="1">
-            <line x1="0" y1="130" x2="1000" y2="130" />
-            <line x1="0" y1="260" x2="1000" y2="260" />
-            <line x1="0" y1="390" x2="1000" y2="390" />
-            <line x1="250" y1="0" x2="250" y2="520" />
-            <line x1="500" y1="0" x2="500" y2="520" />
-            <line x1="750" y1="0" x2="750" y2="520" />
-          </g>
-
-          {/* Stylized Topographic Island Contours */}
-          <path
-            d="M 40 70 Q 220 20 430 60 T 910 55 Q 975 110 950 220 Q 920 310 960 410 Q 860 485 640 465 T 120 465 Q 35 420 50 280 Z"
-            fill="#0D192E"
-            fillOpacity="0.55"
-            stroke="rgba(56,189,248,0.14)"
-            strokeWidth="1.5"
+          {/* Subtle Paper Fold Creases & Aged Edge Vignette Overlays */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none shadow-[inset_0_0_55px_rgba(62,36,12,0.38)]"
           />
-          <path
-            d="M 85 105 Q 250 55 460 95 T 870 95 Q 915 155 895 245 Q 875 340 905 400 Q 790 445 580 435 T 155 430 Q 85 375 95 255 Z"
-            fill="none"
-            stroke="rgba(251,191,36,0.09)"
-            strokeWidth="1"
-            strokeDasharray="4 6"
+          {/* Realistic Horizontal & Vertical Paper Fold Creases */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-gradient-to-r from-[#3E240C]/20 via-white/25 to-[#3E240C]/15 pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-1/4 w-[1px] bg-[#3E240C]/12 pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-3/4 w-[1px] bg-[#3E240C]/12 pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gradient-to-b from-[#3E240C]/20 via-white/20 to-[#3E240C]/12 pointer-events-none"
           />
 
-          {/* Gunung Ijen / Mountain Ridge Silhouettes */}
-          <path
-            d="M 540 245 L 615 168 L 665 210 L 710 175 L 775 245 Z"
-            fill="url(#mountainGrad)"
-          />
-          <path
-            d="M 210 265 L 275 198 L 325 235 L 365 205 L 420 265 Z"
-            fill="url(#mountainGrad)"
-          />
-
-          {/* Subtle Animated Sea Waves near Pantai Boom */}
-          <motion.path
-            d="M 280 285 Q 320 275 360 285 T 440 285 T 520 285"
-            fill="none"
-            stroke="rgba(56,189,248,0.22)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            animate={{ x: [0, 14, 0] }}
-            transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          <motion.path
-            d="M 550 272 Q 590 262 630 272 T 710 272"
-            fill="none"
-            stroke="rgba(52,211,153,0.18)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            animate={{ x: [0, -14, 0] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-          />
-
-          {/* Zone Divider Banner Label inside Map Center */}
-          <g opacity="0.65">
-            <text
-              x="500"
-              y="246"
-              textAnchor="middle"
-              fill="#94A3B8"
-              fontSize="11"
-              fontFamily="monospace"
-              letterSpacing="2"
-            >
-              WILAYAH KREATIF BANYUWANGI · HARI 1 (POS 1–4) ▸ HARI 2 (POS 5–8)
-            </text>
-          </g>
-
-          {/* Base Dashed Cartographer Trail */}
-          <path
-            d={FULL_ROUTE_PATH}
-            fill="none"
-            stroke="rgba(148,163,184,0.28)"
-            strokeWidth="5"
-            strokeDasharray="10 9"
-            strokeLinecap="round"
-          />
-
-          {/* Animated Glowing Completed Progress Trail */}
-          <motion.path
-            d={FULL_ROUTE_PATH}
-            fill="none"
-            stroke="url(#routeActiveGrad)"
-            strokeWidth="5.5"
-            strokeLinecap="round"
-            initial={{ pathLength: 0.04 }}
-            animate={{ pathLength: routeProgress }}
-            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-          />
-
-          {/* Animated Travelling Light Pulse along the path */}
-          <motion.path
-            d={FULL_ROUTE_PATH}
-            fill="none"
-            stroke="#FDE68A"
-            strokeWidth="2"
-            strokeDasharray="12 140"
-            strokeLinecap="round"
-            animate={{ strokeDashoffset: [0, -304] }}
-            transition={{ duration: 5.5, repeat: Infinity, ease: 'linear' }}
-            opacity={0.7}
-          />
-        </svg>
-
-        {/* Animated Brass Compass Rose (Center-Left Watermark) */}
-        <motion.div
-          aria-hidden="true"
-          animate={{ rotate: [0, 8, -5, 0] }}
-          transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute left-5 top-1/2 -translate-y-1/2 pointer-events-none opacity-25 text-amber-300"
-        >
-          <Compass className="w-16 h-16" />
-        </motion.div>
-
-        {/* Drifting Subtle Ambient Cloud Shapes */}
-        <motion.div
-          aria-hidden="true"
-          animate={{ x: [-12, 18, -12], opacity: [0.06, 0.12, 0.06] }}
-          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute top-6 left-1/3 w-36 h-8 rounded-full bg-sky-200 blur-xl pointer-events-none"
-        />
-        <motion.div
-          aria-hidden="true"
-          animate={{ x: [14, -14, 14], opacity: [0.05, 0.1, 0.05] }}
-          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute bottom-14 right-1/4 w-44 h-10 rounded-full bg-amber-200 blur-xl pointer-events-none"
-        />
-
-        {/* Animated Explorer Token Marker floating above the active mission */}
-        <motion.div
-          aria-hidden="true"
-          initial={false}
-          animate={{
-            left: explorerCoord.xPct,
-            top: explorerCoord.yPct,
-          }}
-          transition={{ type: 'spring', stiffness: 120, damping: 18 }}
-          className="absolute -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none"
-        >
-          <motion.div
-            animate={{ y: [-34, -42, -34] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-            className="flex flex-col items-center"
+          {/* Interactive Sepia Ink Route, Sailboat, Waves, Lantern & Sparkles SVG */}
+          <svg
+            viewBox="0 0 1000 520"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full pointer-events-none"
           >
-            <div
-              className="px-2.5 py-1 rounded-lg bg-slate-950/95 border border-amber-400/80 text-[11px] font-bold text-amber-300 whitespace-nowrap shadow-lg flex items-center gap-1.5"
-            >
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: explorerColor }}
+            <defs>
+              <linearGradient id="inkRouteGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#047857" />
+                <stop offset="55%" stopColor="#B45309" />
+                <stop offset="100%" stopColor="#9F1239" />
+              </linearGradient>
+              <radialGradient id="ijenInkGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#0284C7" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#0284C7" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="lanternPaperGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+
+            {/* Subtle Sunbeam / Magic Sparkles on Parchment */}
+            {MAP_SPARKLES.map((sp, idx) => (
+              <motion.circle
+                key={idx}
+                cx={sp.cx}
+                cy={sp.cy}
+                r={sp.r}
+                fill="#B45309"
+                animate={{ opacity: [0.15, 0.65, 0.15], scale: [0.85, 1.25, 0.85] }}
+                transition={{
+                  duration: 3.4,
+                  delay: sp.delay,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
               />
-              <span>
-                {activeCharacter?.namaKarakter || studentDisplayName.split(' ')[0]} · Di Sini
-              </span>
-            </div>
-            <div className="w-0 h-0 border-x-[5px] border-x-transparent border-t-[6px] border-t-amber-400/80" />
-          </motion.div>
-        </motion.div>
+            ))}
 
-        {/* 8 Interactive Animated Map Landmark Pins */}
-        {stages.map((stage, idx) => {
-          const coord = MAP_COORDS[stage.id];
-          const done = completedStages.includes(stage.id);
-          const isNext = !done && nextStage.id === stage.id;
-          const isInspected = inspectedStage.id === stage.id;
-          const dimmed = dayFilter !== 'all' && stage.hari !== dayFilter;
-          const StageIcon = STAGE_ICONS[stage.id];
-          const landmark = STAGE_LANDMARKS[stage.id];
-          const isBottomRow = idx >= 4;
+            {/* Kawah Ijen Volcanic Peak Shimmer */}
+            <motion.circle
+              cx="638"
+              cy="192"
+              r="24"
+              fill="url(#ijenInkGlow)"
+              animate={{ opacity: [0.3, 0.75, 0.3], scale: [0.95, 1.15, 0.95] }}
+              transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+            />
 
-          return (
-            <div
-              key={stage.id}
-              style={{ left: coord.xPct, top: coord.yPct }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 transition-opacity duration-300 ${
-                dimmed ? 'opacity-35 hover:opacity-90' : 'opacity-100'
-              }`}
+            {/* Animated Ink Ripples & Sea Waves across Central Strait */}
+            <motion.path
+              d="M 215 276 Q 260 267 305 276 T 395 276 T 485 276 T 575 276"
+              fill="none"
+              stroke="rgba(30,64,95,0.35)"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              animate={{ x: [0, 16, 0] }}
+              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+            />
+            <motion.path
+              d="M 435 292 Q 480 283 525 292 T 615 292 T 705 292 T 785 292"
+              fill="none"
+              stroke="rgba(30,64,95,0.28)"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              animate={{ x: [0, -16, 0] }}
+              transition={{ duration: 7.5, repeat: Infinity, ease: 'easeInOut' }}
+            />
+
+            {/* Animated Nusantara Sailboat Gliding Across the Parchment Strait */}
+            <motion.g
+              animate={{ x: [235, 715, 235] }}
+              transition={{ duration: 28, repeat: Infinity, ease: 'easeInOut' }}
             >
-              <motion.button
-                type="button"
-                onClick={() => onNavigateStage(stage.id)}
-                onMouseEnter={() => setInspectedStageId(stage.id)}
-                onFocus={() => setInspectedStageId(stage.id)}
-                whileHover={{ scale: 1.07, y: -3 }}
-                whileTap={{ scale: 0.96 }}
-                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
-                aria-label={`${landmark.pos}: ${stage.judul}`}
+              <motion.g
+                animate={{ y: [280, 276, 280], rotate: [-2.5, 2.5, -2.5] }}
+                transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
               >
-                {/* Pulsing Halo Ring for the Active Next Mission */}
-                {isNext && (
-                  <motion.span
-                    aria-hidden="true"
-                    animate={{ scale: [1, 1.55, 1], opacity: [0.65, 0, 0.65] }}
-                    transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
-                    className="absolute top-0 w-12 h-12 rounded-full border-2 border-amber-400 pointer-events-none"
-                  />
-                )}
+                {/* Water Wake Line */}
+                <line
+                  x1="-20"
+                  y1="7"
+                  x2="24"
+                  y2="7"
+                  stroke="rgba(30,58,95,0.55)"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                {/* Wooden Phinisi Hull */}
+                <path
+                  d="M -13 0 L 15 0 L 10 6.5 L -9 6.5 Z"
+                  fill="#78350F"
+                  stroke="#3E1D07"
+                  strokeWidth="1.1"
+                />
+                {/* Mast & Cloth Sails */}
+                <line x1="1" y1="-17" x2="1" y2="0" stroke="#3E1D07" strokeWidth="1.5" />
+                <path d="M 2 -16 L 13 -2 L 2 -2 Z" fill="#FFFBEB" stroke="#78350F" strokeWidth="0.8" />
+                <path d="M 0 -13 L -9 -2 L 0 -2 Z" fill="#D97706" stroke="#78350F" strokeWidth="0.8" />
+              </motion.g>
+            </motion.g>
 
-                {/* Map Station Pin Circle */}
-                <div
-                  className={`relative w-12 h-12 rounded-2xl border-2 flex items-center justify-center transition-colors shadow-lg ${
-                    done
-                      ? 'bg-emerald-500 border-emerald-200 text-slate-950'
-                      : isNext
-                      ? 'bg-amber-400 border-white text-slate-950'
-                      : isInspected
-                      ? 'bg-sky-500 border-sky-200 text-slate-950'
-                      : 'bg-[#0F172A] border-white/30 text-sky-300 group-hover:border-sky-300 group-hover:bg-sky-950'
-                  }`}
+            {/* Cartographer Strait Banner Label */}
+            <g opacity="0.82">
+              <text
+                x="500"
+                y="254"
+                textAnchor="middle"
+                fill="#3E240C"
+                fontSize="10.5"
+                fontFamily="serif"
+                fontStyle="italic"
+                fontWeight="bold"
+                letterSpacing="2.2"
+              >
+                SELAT BANYUWANGI · HARI I (POS 1–4) ✦ HARI II (POS 5–8)
+              </text>
+            </g>
+
+            {/* Base Hand-Drawn Sepia Ink Dashed Trail */}
+            <path
+              d={FULL_ROUTE_PATH}
+              fill="none"
+              stroke="rgba(92,52,24,0.48)"
+              strokeWidth="4.5"
+              strokeDasharray="9 8"
+              strokeLinecap="round"
+            />
+
+            {/* Animated Ink Progress Trail */}
+            <motion.path
+              d={FULL_ROUTE_PATH}
+              fill="none"
+              stroke="url(#inkRouteGrad)"
+              strokeWidth="5.2"
+              strokeLinecap="round"
+              initial={{ pathLength: 0.04 }}
+              animate={{ pathLength: routeProgress }}
+              transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+            />
+
+            {/* Travelling Ink Pulse */}
+            <motion.path
+              d={FULL_ROUTE_PATH}
+              fill="none"
+              stroke="#FEF3C7"
+              strokeWidth="2.2"
+              strokeDasharray="10 140"
+              strokeLinecap="round"
+              animate={{ strokeDashoffset: [0, -300] }}
+              transition={{ duration: 5.5, repeat: Infinity, ease: 'linear' }}
+              opacity={0.85}
+            />
+
+            {/* Swaying Ramadhan Paper Lantern on Right Margin */}
+            <motion.g
+              animate={{ y: [0, -3, 0], opacity: [0.85, 1, 0.85] }}
+              transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <circle cx="946" cy="252" r="24" fill="url(#lanternPaperGlow)" />
+              <line x1="946" y1="222" x2="946" y2="236" stroke="#78350F" strokeWidth="1.4" />
+              <rect x="939" y="236" width="14" height="19" rx="3" fill="#451A03" stroke="#D97706" strokeWidth="1.4" />
+              <circle cx="946" cy="245" r="3.2" fill="#FDE68A" />
+            </motion.g>
+          </svg>
+
+          {/* Animated Sepia Brass Compass Rose (Center-Left Watermark) */}
+          <motion.div
+            aria-hidden="true"
+            animate={{ rotate: [0, 8, -5, 0] }}
+            transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute left-6 top-1/2 -translate-y-1/2 pointer-events-none text-[#5C3418]/45"
+          >
+            <Compass className="w-14 h-14" />
+          </motion.div>
+
+          {/* Subtle Drifting Parchment Cloud Shadows */}
+          <motion.div
+            aria-hidden="true"
+            animate={{ x: [-18, 22, -18], opacity: [0.14, 0.28, 0.14] }}
+            transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute top-6 left-1/4 w-40 h-8 rounded-full bg-white/60 blur-xl pointer-events-none"
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={{ x: [18, -18, 18], opacity: [0.12, 0.24, 0.12] }}
+            transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute bottom-14 right-1/4 w-44 h-10 rounded-full bg-amber-100/60 blur-xl pointer-events-none"
+          />
+
+          {/* Red Wax Seal Cartographer Stamp (Bottom Right Corner inside Parchment) */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:flex absolute bottom-3 right-4 z-10 w-12 h-12 rounded-full bg-gradient-to-br from-rose-700 to-red-900 border-2 border-red-950/60 shadow-md items-center justify-center text-amber-200 pointer-events-none rotate-12 opacity-85"
+          >
+            <Award className="w-5 h-5" />
+          </div>
+
+          {/* Animated Explorer Token Marker floating above the active mission */}
+          <motion.div
+            aria-hidden="true"
+            initial={false}
+            animate={{
+              left: explorerCoord.xPct,
+              top: explorerCoord.yPct,
+            }}
+            transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none"
+          >
+            <motion.div
+              animate={{ y: [-35, -43, -35] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="flex flex-col items-center"
+            >
+              <div className="px-2.5 py-1 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0 border border-white/60"
+                  style={{ backgroundColor: explorerColor }}
+                />
+                <span>
+                  {activeCharacter?.namaKarakter || studentDisplayName.split(' ')[0]} · Di Sini
+                </span>
+              </div>
+              <div className="w-0 h-0 border-x-[5px] border-x-transparent border-t-[6px] border-t-[#2C1810]/95" />
+            </motion.div>
+          </motion.div>
+
+          {/* 8 Interactive Wax-Seal & Parchment Note Checkpoints */}
+          {stages.map((stage) => {
+            const coord = MAP_COORDS[stage.id];
+            const done = completedStages.includes(stage.id);
+            const isNext = !done && nextStage.id === stage.id;
+            const isInspected = inspectedStage.id === stage.id;
+            const dimmed = dayFilter !== 'all' && stage.hari !== dayFilter;
+            const StageIcon = STAGE_ICONS[stage.id];
+            const landmark = STAGE_LANDMARKS[stage.id];
+
+            return (
+              <div
+                key={stage.id}
+                style={{ left: coord.xPct, top: coord.yPct }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 transition-opacity duration-300 ${
+                  dimmed ? 'opacity-40 hover:opacity-95' : 'opacity-100'
+                }`}
+              >
+                <motion.button
+                  type="button"
+                  onClick={() => onNavigateStage(stage.id)}
+                  onMouseEnter={() => setInspectedStageId(stage.id)}
+                  onFocus={() => setInspectedStageId(stage.id)}
+                  whileHover={{ scale: 1.06, y: -3 }}
+                  whileTap={{ scale: 0.96 }}
+                  className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
+                  aria-label={`${landmark.pos}: ${stage.judul}`}
                 >
-                  <StageIcon className="w-5 h-5" />
-                  <span
-                    className={`absolute -top-2 -right-2 w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center border ${
+                  {/* Pulsing Golden Seal Halo for the Active Next Mission */}
+                  {isNext && (
+                    <motion.span
+                      aria-hidden="true"
+                      animate={{ scale: [1, 1.55, 1], opacity: [0.7, 0, 0.7] }}
+                      transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
+                      className="absolute top-0 w-12 h-12 rounded-full border-2 border-amber-700 pointer-events-none"
+                    />
+                  )}
+
+                  {/* Wax-Seal / Brass Pin Marker */}
+                  <div
+                    className={`relative w-12 h-12 rounded-2xl border-2 flex items-center justify-center transition-colors shadow-[0_6px_14px_rgba(44,24,16,0.35)] ${
                       done
-                        ? 'bg-emerald-950 border-emerald-300 text-emerald-200'
+                        ? 'bg-emerald-700 border-emerald-200 text-white'
                         : isNext
-                        ? 'bg-slate-950 border-amber-300 text-amber-300'
-                        : 'bg-slate-900 border-white/25 text-slate-200'
+                        ? 'bg-amber-600 border-[#FFF7E6] text-white'
+                        : isInspected
+                        ? 'bg-sky-700 border-sky-200 text-white'
+                        : 'bg-[#3B2313] border-[#E7CFA3] text-amber-200 group-hover:bg-[#5C3418]'
                     }`}
                   >
-                    {stage.nomor}
-                  </span>
-                </div>
+                    <StageIcon className="w-5 h-5" />
+                    <span
+                      className={`absolute -top-2 -right-2 w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center border shadow-sm ${
+                        done
+                          ? 'bg-emerald-950 border-emerald-200 text-emerald-200'
+                          : isNext
+                          ? 'bg-[#2C1810] border-amber-300 text-amber-200'
+                          : 'bg-[#2C1810] border-[#D4B483] text-[#FDE68A]'
+                      }`}
+                    >
+                      {stage.nomor}
+                    </span>
+                  </div>
 
-                {/* Station Label Plaque */}
-                <div
-                  className={`mt-2 w-[142px] lg:w-[178px] px-2.5 py-2 rounded-xl border backdrop-blur-md text-center transition-colors ${
-                    done
-                      ? 'bg-emerald-950/90 border-emerald-400/50'
-                      : isNext
-                      ? 'bg-[#171B2E]/95 border-amber-400/80'
-                      : isInspected
-                      ? 'bg-[#111D38]/95 border-sky-400/70'
-                      : 'bg-[#0B1221]/90 border-white/15 group-hover:border-sky-400/60'
-                  } ${isBottomRow ? '' : ''}`}
-                >
-                  <div className="text-[10px] font-mono font-semibold text-amber-300 truncate">
-                    {landmark.pos}
+                  {/* Crisp Warm Parchment Label Plaque with High-Contrast Espresso Ink */}
+                  <div
+                    className={`mt-2 w-[144px] lg:w-[180px] px-2.5 py-2 rounded-xl border backdrop-blur-sm text-center shadow-[0_6px_16px_rgba(44,24,16,0.22)] transition-colors ${
+                      done
+                        ? 'bg-[#ECFDF5]/95 border-emerald-700/60'
+                        : isNext
+                        ? 'bg-[#FFFBEB]/95 border-amber-700/80'
+                        : isInspected
+                        ? 'bg-[#F0F9FF]/95 border-sky-700/70'
+                        : 'bg-[#FAF0DC]/95 border-[#8C5E34]/55 group-hover:border-[#5C3418]'
+                    }`}
+                  >
+                    <div
+                      className={`text-[10px] font-mono font-bold truncate ${
+                        done ? 'text-emerald-800' : 'text-[#854D0E]'
+                      }`}
+                    >
+                      {landmark.pos}
+                    </div>
+                    <div className="text-xs font-bold text-[#29170B] truncate mt-0.5 group-hover:text-amber-800 transition-colors">
+                      {stage.judul}
+                    </div>
+                    <div className="text-[10px] mt-0.5 flex items-center justify-center gap-1 truncate font-semibold">
+                      {done ? (
+                        <>
+                          <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
+                          <span className="text-emerald-800">Lencana Terbuka</span>
+                        </>
+                      ) : isNext ? (
+                        <span className="text-amber-800">Misi Berikutnya</span>
+                      ) : (
+                        <span className="text-[#5C3418]">{stage.hari}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-xs font-bold text-white truncate mt-0.5 group-hover:text-amber-300 transition-colors">
-                    {stage.judul}
-                  </div>
-                  <div className="text-[10px] text-slate-300 mt-0.5 flex items-center justify-center gap-1 truncate">
-                    {done ? (
-                      <>
-                        <CheckCircle2 className="w-3 h-3 text-emerald-300 shrink-0" />
-                        <span className="text-emerald-300 font-semibold">Lencana Terbuka</span>
-                      </>
-                    ) : isNext ? (
-                      <span className="text-amber-300 font-semibold">Misi Berikutnya</span>
-                    ) : (
-                      <span>{stage.hari}</span>
-                    )}
-                  </div>
-                </div>
-              </motion.button>
-            </div>
-          );
-        })}
+                </motion.button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Classic Parchment Cartography Map Legend Bar */}
+        <div className="border-t border-[#8C5E34]/45 bg-[#DFC99B] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#2C1810]">
+          <div className="flex flex-wrap items-center gap-4 font-semibold">
+            <span className="font-mono font-bold text-[#78350F] uppercase tracking-wider">
+              Legenda Peta
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-md bg-emerald-700 border border-emerald-200 inline-block" />
+              <span>Pos Selesai (Lencana Terbuka)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-md bg-amber-600 border border-white inline-block" />
+              <span>Pos Aktif / Misi Berikutnya</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-md bg-[#3B2313] border border-[#E7CFA3] inline-block" />
+              <span>Pos Belum Ditempuh</span>
+            </span>
+          </div>
+          <div className="font-mono font-semibold text-[#5C3418]">
+            Pos 01 Basecamp → Pos 08 Puncak Wisuda · Klik pos mana saja
+          </div>
+        </div>
       </div>
 
-      {/* MOBILE WINDING TRAIL MAP (< md) */}
-      <div className="md:hidden relative pl-6 space-y-3">
+      {/* MOBILE PARCHMENT PAPER WINDING TRAIL MAP (< md) */}
+      <div className="md:hidden relative rounded-2xl p-4 pl-8 space-y-3 border-2 border-[#8C5E34]/60 bg-gradient-to-b from-[#EFE1C4] via-[#E5D1A7] to-[#D8BF8E] shadow-lg">
         <div
           aria-hidden="true"
-          className="absolute left-5 top-5 bottom-5 w-0.5 bg-white/15"
+          className="absolute left-5 top-6 bottom-6 w-0.5 bg-[#8C5E34]/35"
         />
         <motion.div
           aria-hidden="true"
           initial={{ scaleY: 0 }}
           animate={{ scaleY: routeProgress }}
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          className="absolute left-5 top-5 bottom-5 w-0.5 origin-top bg-gradient-to-b from-emerald-400 via-sky-400 to-amber-400"
+          className="absolute left-5 top-6 bottom-6 w-0.5 origin-top bg-gradient-to-b from-emerald-700 via-amber-700 to-rose-800"
         />
 
         {stages
@@ -470,22 +579,22 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                 type="button"
                 whileTap={{ scale: 0.985 }}
                 onClick={() => onNavigateStage(stage.id)}
-                className={`relative w-full text-left rounded-2xl p-4 border transition-colors cursor-pointer ${
+                className={`relative w-full text-left rounded-2xl p-4 border transition-colors cursor-pointer shadow-sm ${
                   done
-                    ? 'bg-emerald-950/75 border-emerald-400/50'
+                    ? 'bg-[#ECFDF5]/95 border-emerald-700/60'
                     : isNext
-                    ? 'bg-[#171B2E] border-amber-400/80'
-                    : 'bg-[#070B14] border-white/15'
+                    ? 'bg-[#FFFBEB]/95 border-amber-700/80'
+                    : 'bg-[#FAF0DC]/95 border-[#8C5E34]/45'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute -left-[22px] top-6 w-4 h-4 rounded-full border-2 ${
+                  className={`absolute -left-[20px] top-6 w-4 h-4 rounded-full border-2 ${
                     done
-                      ? 'bg-emerald-400 border-emerald-100'
+                      ? 'bg-emerald-700 border-emerald-100'
                       : isNext
-                      ? 'bg-amber-400 border-white'
-                      : 'bg-[#070B14] border-slate-500'
+                      ? 'bg-amber-600 border-white'
+                      : 'bg-[#3B2313] border-[#E7CFA3]'
                   }`}
                 />
                 <div className="flex items-start justify-between gap-3">
@@ -493,26 +602,26 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                     <span
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                         done
-                          ? 'bg-emerald-400/20 text-emerald-300'
+                          ? 'bg-emerald-700 text-white'
                           : isNext
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-white/10 text-sky-300'
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-[#3B2313] text-amber-200'
                       }`}
                     >
                       <StageIcon className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-mono text-amber-300">
+                      <div className="text-[11px] font-mono font-bold text-[#854D0E]">
                         {landmark.pos} · {stage.hari}
                       </div>
-                      <div className="text-sm font-bold text-white mt-0.5">{stage.judul}</div>
-                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">{landmark.lore}</p>
-                      <div className="text-[11px] font-semibold text-sky-300 mt-1.5">
+                      <div className="text-sm font-bold text-[#29170B] mt-0.5">{stage.judul}</div>
+                      <p className="text-xs text-[#4A2D16] mt-1 leading-relaxed">{landmark.lore}</p>
+                      <div className="text-[11px] font-bold text-emerald-800 mt-1.5">
                         Lencana: {badgeTitle}
                       </div>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-amber-300 shrink-0 mt-1" />
+                  <ArrowRight className="w-4 h-4 text-[#78350F] shrink-0 mt-1" />
                 </div>
               </motion.button>
             );

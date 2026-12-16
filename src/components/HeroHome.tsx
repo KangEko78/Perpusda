@@ -152,9 +152,17 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.14 }}
-              className="text-3xl sm:text-5xl lg:text-[50px] font-bold tracking-tight text-white leading-[1.08] text-balance"
+              className="text-3xl sm:text-5xl lg:text-[48px] font-bold tracking-tight text-white leading-[1.08] text-balance flex items-start gap-3"
             >
-              Studio Desain Grafis &amp; Animasi Digital Berbasis AI
+              <motion.span
+                aria-hidden="true"
+                animate={{ rotate: [0, 10, -8, 0] }}
+                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+                className="hidden sm:inline-flex mt-1 w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-400/40 text-amber-300 items-center justify-center shrink-0"
+              >
+                <Compass className="w-6 h-6" />
+              </motion.span>
+              <span>Ekspedisi Kreator Muda: Studio Animasi AI Banyuwangi</span>
             </motion.h1>
 
             <motion.p
@@ -163,10 +171,10 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               transition={{ duration: 0.45, delay: 0.2 }}
               className="text-sm sm:text-base text-slate-100 leading-relaxed max-w-2xl"
             >
-              Menyambut Ramadhan Penuh Kebaikan lewat Karya Animasi AI untuk 25 siswa Fase B &amp; C
-              (kelas 5–9). Ayo racik perintah AI (prompt) sendiri—mulai dari karakter pahlawan
-              santun 3D untuk Gemini Gambar &amp; Canvas, cerita kebaikan 5 adegan, sampai video di
-              Google Flow!
+              Menyambut Ramadhan Penuh Kebaikan lewat karya animasi AI untuk 25 penjelajah Fase B &amp; C
+              (kelas 5–9). Ayo taklukkan 8 pos di peta kertas petualangan—mulai dari Gerbang Basecamp,
+              meracik tokoh pahlawan santun 3D untuk Gemini Gambar &amp; Canvas, cerita 5 adegan, hingga
+              film di Google Flow!
             </motion.p>
 
             <motion.div
@@ -184,10 +192,10 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               >
                 <span>
                   {completedStages.length === 0
-                    ? 'Mulai Misi 01: Diagnosis'
+                    ? 'Masuk Gerbang Basecamp (Misi 01)'
                     : completedStages.length === LEARNING_STAGES.length
                     ? 'Lihat Kembali Karya & Evaluasi'
-                    : `Lanjut Misi ${nextStage.nomor}: ${nextStage.judul}`}
+                    : `Lanjut Ekspedisi Pos ${nextStage.nomor}: ${nextStage.judul}`}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </motion.button>

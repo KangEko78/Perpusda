@@ -22,6 +22,12 @@ import { EvaluationSection } from './components/EvaluationSection.tsx';
 import { FacilitatorDashboard } from './components/FacilitatorDashboard.tsx';
 import { DirectorPassportBar } from './components/DirectorPassportBar.tsx';
 import { BadgeUnlockCelebration } from './components/BadgeUnlockCelebration.tsx';
+import { BasecampLoadingOverlay } from './components/BasecampLoadingOverlay.tsx';
+import {
+  playBasecampPortalSound,
+  startAdventureBgm,
+  stopAdventureBgm,
+} from './lib/adventureAudio.ts';
 
 type TopView = 'home' | 'materials' | 'stage' | 'facilitator';
 
@@ -43,6 +49,9 @@ export default function App() {
   const [prefilledPrompts, setPrefilledPrompts] = useState<Partial<Record<LearningStageId, string>>>({});
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unlockedBadgeStage, setUnlockedBadgeStage] = useState<LearningStageId | null>(null);
+  const [showBasecampLoader, setShowBasecampLoader] = useState(false);
+  const [bgmPlaying, setBgmPlaying] = useState(false);
+  const [userMutedBgm, setUserMutedBgm] = useState(false);
   const prevCompletedRef = useRef<{ participantId: string; stages: LearningStageId[] } | null>(null);
 
   const loadState = useCallback(async () => {
@@ -97,7 +106,41 @@ export default function App() {
   const activeEvaluation =
     db.EVALUASI_AKHIR.find((e) => e.participantId === activeParticipantId) || null;
 
+  useEffect(() => {
+    return () => {
+      stopAdventureBgm();
+    };
+  }, []);
+
+  const handleFinishBasecampLoader = useCallback(() => {
+    stopAdventureBgm();
+    setBgmPlaying(false);
+    setShowBasecampLoader(false);
+  }, []);
+
+  const handleToggleBgm = useCallback(() => {
+    if (bgmPlaying) {
+      stopAdventureBgm();
+      setBgmPlaying(false);
+      setUserMutedBgm(true);
+    } else {
+      startAdventureBgm();
+      setBgmPlaying(true);
+      setUserMutedBgm(false);
+    }
+  }, [bgmPlaying]);
+
   const navigateToStage = (stage: LearningStageId) => {
+    const enteringPos1 =
+      stage === 'diagnosis' && !(view === 'stage' && activeStage === 'diagnosis');
+    if (enteringPos1) {
+      setShowBasecampLoader(true);
+      if (!userMutedBgm) {
+        playBasecampPortalSound();
+        startAdventureBgm();
+        setBgmPlaying(true);
+      }
+    }
     setActiveStage(stage);
     setView('stage');
     setMobileMenuOpen(false);
@@ -340,7 +383,7 @@ export default function App() {
                   <button
                     key={st.id}
                     type="button"
-                    onClick={() => setActiveStage(st.id)}
+                    onClick={() => navigateToStage(st.id)}
                     className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                       isCurrent
                         ? 'bg-amber-400 text-slate-950'
@@ -503,6 +546,13 @@ export default function App() {
         totalCompleted={completedStages.length}
         onClose={() => setUnlockedBadgeStage(null)}
         onGoNextStage={(stage) => navigateToStage(stage)}
+      />
+
+      <BasecampLoadingOverlay
+        open={showBasecampLoader}
+        bgmPlaying={bgmPlaying}
+        onToggleBgm={handleToggleBgm}
+        onFinish={handleFinishBasecampLoader}
       />
     </div>
     </MotionConfig>
