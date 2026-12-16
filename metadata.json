@@ -1,0 +1,8 @@
+{
+  "name": "AI Creative Learning Studio – Holiday Learning Class Batch 2",
+  "description": "Platform pembelajaran Desain Grafis, Character Design, Storyboard AI, dan Animasi Digital Google Flow untuk 25 peserta kelas 5–9 di Banyuwangi (30–31 Desember 2026).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
