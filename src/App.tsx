@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { Menu, X } from 'lucide-react';
+import { ArrowRight, Lock, Menu, X } from 'lucide-react';
 import type {
   CharacterRecord,
   DiagnosisRecord,
@@ -11,7 +11,7 @@ import type {
   StoryboardRecord,
   StudioDatabase,
 } from './types/studio.ts';
-import { LEARNING_STAGES } from './data/curriculum.ts';
+import { getNextUnlockedStage, isStageUnlocked, LEARNING_STAGES } from './data/curriculum.ts';
 import { HeroHome } from './components/HeroHome.tsx';
 import { DiagnosisSection } from './components/DiagnosisSection.tsx';
 import { SpeakerMaterialsSection } from './components/SpeakerMaterialsSection.tsx';
@@ -53,6 +53,10 @@ export default function App() {
   const [showBasecampLoader, setShowBasecampLoader] = useState(false);
   const [bgmPlaying, setBgmPlaying] = useState(false);
   const [userMutedBgm, setUserMutedBgm] = useState(false);
+  const [stageLockNotice, setStageLockNotice] = useState<{
+    attemptedStage: LearningStageId;
+    requiredStage: LearningStageId;
+  } | null>(null);
   const prevCompletedRef = useRef<{ participantId: string; stages: LearningStageId[] } | null>(null);
 
   const loadState = useCallback(async () => {
@@ -131,7 +135,21 @@ export default function App() {
     }
   }, [bgmPlaying]);
 
+  const completedStages = activeProgress?.tahapSelesai ?? [];
+  const nextUnlockedStage = getNextUnlockedStage(completedStages);
+
   const navigateToStage = (stage: LearningStageId) => {
+    if (!isStageUnlocked(stage, completedStages)) {
+      setStageLockNotice({
+        attemptedStage: stage,
+        requiredStage: nextUnlockedStage.id,
+      });
+      setMobileMenuOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    setStageLockNotice(null);
     const enteringPos1 =
       stage === 'diagnosis' && !(view === 'stage' && activeStage === 'diagnosis');
     if (enteringPos1) {
@@ -153,6 +171,47 @@ export default function App() {
     navigateToStage(stage);
   };
 
+  const appendCompletedStageOptimistic = (
+    prevList: LearningProgressRecord[],
+    participantId: string,
+    stagesToAdd: LearningStageId[]
+  ): LearningProgressRecord[] => {
+    const exists = prevList.some((p) => p.participantId === participantId);
+    if (!exists) {
+      return [
+        ...prevList,
+        {
+          participantId,
+          materiSelesai: [],
+          skorKuisMateri: {},
+          tahapSelesai: stagesToAdd,
+          videoConfig: {
+            durasiDetik: [5, 5, 5, 6, 5],
+            transisi: 'Crossfade Sinematik',
+            musikMood: 'Petualangan Heroik',
+            catatanSubtitel: '',
+            checklistEkspor: [false, false, false, false],
+            videoSelesai: false,
+          },
+          presentasiConfig: {
+            judulPresentasi: '',
+            skripPitch: '',
+            siapPresentasi: false,
+          },
+          waktuUpdate: new Date().toISOString(),
+        },
+      ];
+    }
+    return prevList.map((p) =>
+      p.participantId === participantId
+        ? {
+            ...p,
+            tahapSelesai: Array.from(new Set([...(p.tahapSelesai || []), ...stagesToAdd])),
+          }
+        : p
+    );
+  };
+
   const handleDiagnosisSaved = (record: DiagnosisRecord, updatedParticipant?: ParticipantRecord) => {
     setDb((prev) => {
       const exists = prev.DIAGNOSIS_AWAL.some((d) => d.participantId === record.participantId);
@@ -166,8 +225,14 @@ export default function App() {
         DIAGNOSIS_AWAL: exists
           ? prev.DIAGNOSIS_AWAL.map((d) => (d.participantId === record.participantId ? record : d))
           : [...prev.DIAGNOSIS_AWAL, record],
+        PROGRES_BELAJAR: appendCompletedStageOptimistic(
+          prev.PROGRES_BELAJAR,
+          record.participantId,
+          ['diagnosis']
+        ),
       };
     });
+    setStageLockNotice(null);
     loadState();
   };
 
@@ -179,8 +244,14 @@ export default function App() {
         KARAKTER_AI: exists
           ? prev.KARAKTER_AI.map((c) => (c.participantId === record.participantId ? record : c))
           : [...prev.KARAKTER_AI, record],
+        PROGRES_BELAJAR: appendCompletedStageOptimistic(
+          prev.PROGRES_BELAJAR,
+          record.participantId,
+          ['selfie_superhero', 'character_design']
+        ),
       };
     });
+    setStageLockNotice(null);
     loadState();
   };
 
@@ -192,8 +263,14 @@ export default function App() {
         STORYBOARD: exists
           ? prev.STORYBOARD.map((s) => (s.participantId === record.participantId ? record : s))
           : [...prev.STORYBOARD, record],
+        PROGRES_BELAJAR: appendCompletedStageOptimistic(
+          prev.PROGRES_BELAJAR,
+          record.participantId,
+          ['storyboard']
+        ),
       };
     });
+    setStageLockNotice(null);
     loadState();
   };
 
@@ -207,6 +284,7 @@ export default function App() {
           : [...prev.PROGRES_BELAJAR, record],
       };
     });
+    setStageLockNotice(null);
   };
 
   const handleEvaluationSaved = (record: FinalEvaluationRecord) => {
@@ -217,12 +295,16 @@ export default function App() {
         EVALUASI_AKHIR: exists
           ? prev.EVALUASI_AKHIR.map((e) => (e.participantId === record.participantId ? record : e))
           : [...prev.EVALUASI_AKHIR, record],
+        PROGRES_BELAJAR: appendCompletedStageOptimistic(
+          prev.PROGRES_BELAJAR,
+          record.participantId,
+          ['evaluasi']
+        ),
       };
     });
+    setStageLockNotice(null);
     loadState();
   };
-
-  const completedStages = activeProgress?.tahapSelesai ?? [];
 
   useEffect(() => {
     if (loading || !activeParticipantId) return;
@@ -307,10 +389,10 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => navigateToStage('diagnosis')}
+              onClick={() => navigateToStage(nextUnlockedStage.id)}
               className="px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-400 rounded-lg hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Mulai Belajar
+              Mulai Pos {nextUnlockedStage.nomor}
             </button>
             <button
               type="button"
@@ -381,19 +463,24 @@ export default function App() {
               {LEARNING_STAGES.map((st) => {
                 const isCurrent = activeStage === st.id;
                 const isDone = completedStages.includes(st.id);
+                const isUnlocked = isStageUnlocked(st.id, completedStages);
                 return (
                   <button
                     key={st.id}
                     type="button"
                     onClick={() => navigateToStage(st.id)}
-                    className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                    aria-disabled={!isUnlocked}
+                    className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
                       isCurrent
-                        ? 'bg-amber-400 text-slate-950'
+                        ? 'bg-amber-400 text-slate-950 cursor-pointer'
                         : isDone
-                        ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/35 hover:bg-emerald-500/25'
-                        : 'text-slate-200 bg-white/[0.03] border border-white/10 hover:bg-white/10'
+                        ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/35 hover:bg-emerald-500/25 cursor-pointer'
+                        : isUnlocked
+                        ? 'text-slate-200 bg-white/[0.03] border border-white/10 hover:bg-white/10 cursor-pointer'
+                        : 'text-slate-500 bg-white/[0.02] border border-white/5 opacity-75 cursor-not-allowed'
                     }`}
                   >
+                    {!isUnlocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
                     <span className="font-mono">{st.nomor}</span>
                     <span>{st.judul}</span>
                     {isDone && !isCurrent && <span aria-label="Selesai">✓</span>}
@@ -414,6 +501,52 @@ export default function App() {
           completedStages={completedStages}
         />
       )}
+
+      {/* Guided Sequential Lock Banner (when student attempts to jump past an incomplete Pos) */}
+      {stageLockNotice && (() => {
+        const attempted = LEARNING_STAGES.find((s) => s.id === stageLockNotice.attemptedStage);
+        const required = LEARNING_STAGES.find((s) => s.id === stageLockNotice.requiredStage);
+        if (!attempted || !required) return null;
+        return (
+          <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-5">
+            <div
+              role="status"
+              className="rounded-2xl bg-amber-500/15 border border-amber-400/50 px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-3 text-xs sm:text-sm text-amber-100">
+                <Lock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold text-amber-300">
+                    Pos {attempted.nomor} ({attempted.judul}) belum terbuka!
+                  </span>{' '}
+                  Siswa wajib menempuh misi secara berurutan mulai dari Pos 01. Yuk selesaikan{' '}
+                  <span className="font-bold text-white">
+                    Pos {required.nomor}: {required.judul}
+                  </span>{' '}
+                  terlebih dahulu.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigateToStage(required.id)}
+                  className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 transition-colors cursor-pointer"
+                >
+                  <span>Buka Pos {required.nomor}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStageLockNotice(null)}
+                  className="min-h-[40px] px-3 py-2 rounded-xl border border-white/15 text-xs text-slate-300 hover:text-white cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">

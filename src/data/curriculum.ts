@@ -17,6 +17,27 @@ export const LEARNING_STAGES: {
   { id: 'evaluasi', nomor: '08', judul: 'Evaluasi Akhir', singkat: 'Posttest & refleksi belajar', hari: 'Hari 2' },
 ];
 
+export function isStageUnlocked(
+  stageId: LearningStageId,
+  completedStages: LearningStageId[]
+): boolean {
+  const idx = LEARNING_STAGES.findIndex((s) => s.id === stageId);
+  if (idx <= 0) return true; // Pos 01 (diagnosis) selalu terbuka sebagai titik awal
+  for (let i = 0; i < idx; i++) {
+    if (!completedStages.includes(LEARNING_STAGES[i].id)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function getNextUnlockedStage(completedStages: LearningStageId[]) {
+  return (
+    LEARNING_STAGES.find((s) => !completedStages.includes(s.id)) ||
+    LEARNING_STAGES[LEARNING_STAGES.length - 1]
+  );
+}
+
 export const AVATAR_PRESETS: AvatarPreset[] = [
   {
     id: 'avatar_superhero_nusantara',

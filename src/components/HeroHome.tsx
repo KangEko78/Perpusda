@@ -15,7 +15,7 @@ import type {
   ParticipantRecord,
   StoryboardRecord,
 } from '../types/studio.ts';
-import { LEARNING_STAGES } from '../data/curriculum.ts';
+import { getNextUnlockedStage, isStageUnlocked, LEARNING_STAGES } from '../data/curriculum.ts';
 import { ExpeditionMap } from './ExpeditionMap.tsx';
 import { DispusipLogo } from './DispusipLogo.tsx';
 
@@ -50,8 +50,9 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
   const [dayFilter, setDayFilter] = useState<'all' | 'Hari 1' | 'Hari 2'>('all');
 
   const progressPct = Math.round((completedStages.length / LEARNING_STAGES.length) * 100);
-  const nextStage =
-    LEARNING_STAGES.find((s) => !completedStages.includes(s.id)) || LEARNING_STAGES[0];
+  const nextStage = getNextUnlockedStage(completedStages);
+  const heroUnlocked = isStageUnlocked('selfie_superhero', completedStages);
+  const storyUnlocked = isStageUnlocked('storyboard', completedStages);
 
   const studentDisplayName =
     activeDiagnosis?.namaSiswa ||
@@ -290,20 +291,28 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
           {
             label: 'Tokoh 3D Kamu',
             value: activeCharacter ? activeCharacter.namaKarakter : 'Belum Diracik',
-            sub: activeCharacter ? activeCharacter.imajinasi : 'Klik untuk racik prompt',
+            sub: activeCharacter
+              ? activeCharacter.imajinasi
+              : heroUnlocked
+              ? 'Klik untuk racik prompt'
+              : `Terkunci · Mulai Pos ${nextStage.nomor} dulu`,
             color: 'text-amber-300',
             Icon: Sparkles,
             iconColor: 'text-amber-300',
-            onClick: () => onNavigateStage('selfie_superhero'),
+            onClick: () => onNavigateStage(heroUnlocked ? 'selfie_superhero' : nextStage.id),
           },
           {
             label: 'Judul Ceritamu',
             value: activeStoryboard ? activeStoryboard.judulCerita : '5 Adegan Seru',
-            sub: activeStoryboard ? 'Storyboard siap tayangkan' : 'Klik untuk rancang cerita',
+            sub: activeStoryboard
+              ? 'Storyboard siap tayangkan'
+              : storyUnlocked
+              ? 'Klik untuk rancang cerita'
+              : `Terkunci · Mulai Pos ${nextStage.nomor} dulu`,
             color: 'text-sky-300',
             Icon: Compass,
             iconColor: 'text-emerald-300',
-            onClick: () => onNavigateStage('storyboard'),
+            onClick: () => onNavigateStage(storyUnlocked ? 'storyboard' : nextStage.id),
           },
         ].map((item, idx) => (
           <motion.button
@@ -346,7 +355,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               <span>Peta Misi Sutradara Muda (8 Lencana)</span>
             </h2>
             <p className="text-sm sm:text-base text-slate-300 mt-1">
-              Pilih hari belajar atau klik kartu misi mana saja untuk menyalakan seluruh lencanamu!
+              Mulai perjalanan secara berurutan dari Pos 01: Basecamp untuk membuka setiap lencana!
             </p>
           </div>
 

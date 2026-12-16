@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Compass,
   Film,
   Flag,
+  Lock,
   MapPin,
   Palette,
   Presentation,
@@ -16,7 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { CharacterRecord, LearningStageId } from '../types/studio.ts';
-import { MISSION_BADGES } from '../data/curriculum.ts';
+import { isStageUnlocked, MISSION_BADGES } from '../data/curriculum.ts';
 
 export interface StageSummary {
   id: LearningStageId;
@@ -127,7 +128,13 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
   onNavigateStage,
 }) => {
   const [inspectedStageId, setInspectedStageId] = useState<LearningStageId>(nextStage.id);
+  const [lockedNoticeStage, setLockedNoticeStage] = useState<StageSummary | null>(null);
   const [mapImgError, setMapImgError] = useState(false);
+
+  useEffect(() => {
+    setInspectedStageId(nextStage.id);
+    setLockedNoticeStage(null);
+  }, [nextStage.id]);
 
   const inspectedStage = useMemo(
     () => stages.find((s) => s.id === inspectedStageId) || nextStage,
@@ -151,7 +158,18 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
 
   const inspectedLandmark = STAGE_LANDMARKS[inspectedStage.id];
   const inspectedDone = completedStages.includes(inspectedStage.id);
+  const inspectedUnlocked = isStageUnlocked(inspectedStage.id, completedStages);
   const inspectedBadge = MISSION_BADGES[inspectedStage.id];
+
+  const handleStageClick = (stage: StageSummary) => {
+    if (!isStageUnlocked(stage.id, completedStages)) {
+      setInspectedStageId(stage.id);
+      setLockedNoticeStage(stage);
+      return;
+    }
+    setLockedNoticeStage(null);
+    onNavigateStage(stage.id);
+  };
 
   return (
     <div className="space-y-4">
@@ -421,11 +439,13 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
           </motion.div>
 
           {/* 8 Interactive Wax-Seal & Parchment Note Checkpoints */}
-          {stages.map((stage) => {
+          {stages.map((stage, stageIdx) => {
             const coord = MAP_COORDS[stage.id];
             const done = completedStages.includes(stage.id);
+            const unlocked = isStageUnlocked(stage.id, completedStages);
             const isNext = !done && nextStage.id === stage.id;
             const isInspected = inspectedStage.id === stage.id;
+            const prevStage = stageIdx > 0 ? stages[stageIdx - 1] : null;
             const dimmed = dayFilter !== 'all' && stage.hari !== dayFilter;
             const StageIcon = STAGE_ICONS[stage.id];
             const landmark = STAGE_LANDMARKS[stage.id];
@@ -440,13 +460,16 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               >
                 <motion.button
                   type="button"
-                  onClick={() => onNavigateStage(stage.id)}
+                  onClick={() => handleStageClick(stage)}
                   onMouseEnter={() => setInspectedStageId(stage.id)}
                   onFocus={() => setInspectedStageId(stage.id)}
-                  whileHover={{ scale: 1.06, y: -3 }}
+                  whileHover={unlocked ? { scale: 1.06, y: -3 } : { scale: 1.02 }}
                   whileTap={{ scale: 0.96 }}
-                  className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
-                  aria-label={`${landmark.pos}: ${stage.judul}`}
+                  aria-disabled={!unlocked}
+                  className={`group relative flex flex-col items-center focus:outline-none ${
+                    unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
+                  }`}
+                  aria-label={`${landmark.pos}: ${stage.judul}${unlocked ? '' : ' (Terkunci)'}`}
                 >
                   {/* Pulsing Golden Seal Halo for the Active Next Mission */}
                   {isNext && (
@@ -465,18 +488,22 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                         ? 'bg-emerald-700 border-emerald-200 text-white'
                         : isNext
                         ? 'bg-amber-600 border-[#FFF7E6] text-white'
+                        : !unlocked
+                        ? 'bg-[#362C25]/90 border-[#A69278] text-[#D8C9B4]'
                         : isInspected
                         ? 'bg-sky-700 border-sky-200 text-white'
                         : 'bg-[#3B2313] border-[#E7CFA3] text-amber-200 group-hover:bg-[#5C3418]'
                     }`}
                   >
-                    <StageIcon className="w-5 h-5" />
+                    {unlocked ? <StageIcon className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
                     <span
                       className={`absolute -top-2 -right-2 w-6 h-6 rounded-full text-xs font-mono font-bold flex items-center justify-center border shadow-sm ${
                         done
                           ? 'bg-emerald-950 border-emerald-200 text-emerald-200'
                           : isNext
                           ? 'bg-[#2C1810] border-amber-300 text-amber-200'
+                          : !unlocked
+                          ? 'bg-[#271F1A] border-[#A69278] text-[#E5D6C1]'
                           : 'bg-[#2C1810] border-[#D4B483] text-[#FDE68A]'
                       }`}
                     >
@@ -491,6 +518,8 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                         ? 'bg-[#ECFDF5]/95 border-emerald-700/60'
                         : isNext
                         ? 'bg-[#FFFBEB]/95 border-amber-700/80'
+                        : !unlocked
+                        ? 'bg-[#EAE0CE]/90 border-[#8C7A63]/65 opacity-90'
                         : isInspected
                         ? 'bg-[#F0F9FF]/95 border-sky-700/70'
                         : 'bg-[#FAF0DC]/95 border-[#8C5E34]/55 group-hover:border-[#5C3418]'
@@ -498,7 +527,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                   >
                     <div
                       className={`text-xs font-mono font-bold truncate ${
-                        done ? 'text-emerald-800' : 'text-[#854D0E]'
+                        done ? 'text-emerald-800' : !unlocked ? 'text-[#6B4A2B]' : 'text-[#854D0E]'
                       }`}
                     >
                       {landmark.pos}
@@ -514,6 +543,13 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                         </>
                       ) : isNext ? (
                         <span className="text-amber-800">Misi Berikutnya</span>
+                      ) : !unlocked ? (
+                        <>
+                          <Lock className="w-3.5 h-3.5 text-[#78350F] shrink-0" />
+                          <span className="text-[#6B4423]">
+                            Buka Pos {prevStage?.nomor || '01'} dulu
+                          </span>
+                        </>
                       ) : (
                         <span className="text-[#5C3418]">{stage.hari}</span>
                       )}
@@ -533,19 +569,19 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-3.5 rounded-md bg-emerald-700 border border-emerald-200 inline-block" />
-              <span>Pos Selesai (Lencana Terbuka)</span>
+              <span>Pos Selesai</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-3.5 rounded-md bg-amber-600 border border-white inline-block" />
-              <span>Pos Aktif / Misi Berikutnya</span>
+              <span>Pos Aktif</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3.5 h-3.5 rounded-md bg-[#3B2313] border border-[#E7CFA3] inline-block" />
-              <span>Pos Belum Ditempuh</span>
+              <Lock className="w-3.5 h-3.5 text-[#5C3418]" />
+              <span>Terkunci (Urut dari Pos 01)</span>
             </span>
           </div>
           <div className="font-mono font-semibold text-xs text-[#5C3418]">
-            Pos 01 Basecamp → Pos 08 Puncak Wisuda · Klik pos mana saja
+            Wajib berurutan: Pos 01 Basecamp → Pos 08 Puncak Wisuda
           </div>
         </div>
       </div>
@@ -568,7 +604,10 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
           .filter((s) => dayFilter === 'all' || s.hari === dayFilter)
           .map((stage) => {
             const done = completedStages.includes(stage.id);
+            const unlocked = isStageUnlocked(stage.id, completedStages);
             const isNext = !done && nextStage.id === stage.id;
+            const stageIdx = stages.findIndex((s) => s.id === stage.id);
+            const prevStage = stageIdx > 0 ? stages[stageIdx - 1] : null;
             const StageIcon = STAGE_ICONS[stage.id];
             const landmark = STAGE_LANDMARKS[stage.id];
             const badgeTitle = MISSION_BADGES[stage.id];
@@ -578,13 +617,16 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                 key={stage.id}
                 type="button"
                 whileTap={{ scale: 0.985 }}
-                onClick={() => onNavigateStage(stage.id)}
-                className={`relative w-full text-left rounded-2xl p-4 border transition-colors cursor-pointer shadow-sm ${
+                onClick={() => handleStageClick(stage)}
+                aria-disabled={!unlocked}
+                className={`relative w-full text-left rounded-2xl p-4 border transition-colors shadow-sm ${
                   done
-                    ? 'bg-[#ECFDF5]/95 border-emerald-700/60'
+                    ? 'bg-[#ECFDF5]/95 border-emerald-700/60 cursor-pointer'
                     : isNext
-                    ? 'bg-[#FFFBEB]/95 border-amber-700/80'
-                    : 'bg-[#FAF0DC]/95 border-[#8C5E34]/45'
+                    ? 'bg-[#FFFBEB]/95 border-amber-700/80 cursor-pointer'
+                    : !unlocked
+                    ? 'bg-[#E9DEC8]/85 border-[#8C7A63]/50 opacity-85 cursor-not-allowed'
+                    : 'bg-[#FAF0DC]/95 border-[#8C5E34]/45 cursor-pointer'
                 }`}
               >
                 <span
@@ -605,10 +647,12 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                           ? 'bg-emerald-700 text-white'
                           : isNext
                           ? 'bg-amber-600 text-white'
+                          : !unlocked
+                          ? 'bg-[#4B3B31] text-[#D8C9B4]'
                           : 'bg-[#3B2313] text-amber-200'
                       }`}
                     >
-                      <StageIcon className="w-4 h-4" />
+                      {unlocked ? <StageIcon className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-mono font-bold text-[#854D0E]">
@@ -616,23 +660,76 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                       </div>
                       <div className="text-base font-bold text-[#29170B] mt-0.5">{stage.judul}</div>
                       <p className="text-xs sm:text-sm text-[#4A2D16] mt-1 leading-relaxed">{landmark.lore}</p>
-                      <div className="text-xs font-bold text-emerald-800 mt-1.5">
-                        Lencana: {badgeTitle}
+                      <div className="text-xs font-bold mt-1.5 flex items-center gap-1.5">
+                        {!unlocked ? (
+                          <span className="text-[#78350F] inline-flex items-center gap-1">
+                            <Lock className="w-3.5 h-3.5 shrink-0" />
+                            <span>Terkunci · Selesaikan Pos {prevStage?.nomor || '01'} terlebih dahulu</span>
+                          </span>
+                        ) : (
+                          <span className="text-emerald-800">Lencana: {badgeTitle}</span>
+                        )}
                       </div>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#78350F] shrink-0 mt-1" />
+                  {unlocked ? (
+                    <ArrowRight className="w-4 h-4 text-[#78350F] shrink-0 mt-1" />
+                  ) : (
+                    <Lock className="w-4 h-4 text-[#78350F] shrink-0 mt-1" />
+                  )}
                 </div>
               </motion.button>
             );
           })}
       </div>
 
+      {/* Inline Guided Sequential Notice when clicking a locked Pos */}
+      {lockedNoticeStage && (
+        <div
+          role="status"
+          className="rounded-2xl bg-amber-500/15 border border-amber-400/50 px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 text-xs sm:text-sm text-amber-100">
+            <Lock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-amber-300">
+                Pos {lockedNoticeStage.nomor} ({lockedNoticeStage.judul}) masih terkunci!
+              </span>{' '}
+              Petualangan harus berjalan berurutan mulai dari Pos 01. Yuk selesaikan{' '}
+              <span className="font-bold text-white">
+                Pos {nextStage.nomor}: {nextStage.judul}
+              </span>{' '}
+              terlebih dahulu.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateStage(nextStage.id)}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Mulai Pos {nextStage.nomor}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Live Map Inspector Banner (Desktop & Tablet quick preview of hovered/active checkpoint) */}
       <div className="hidden md:flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#070B14] border border-white/15 px-5 py-4">
         <div className="flex items-start gap-3 min-w-0 flex-1">
-          <span className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
-            {inspectedDone ? <Flag className="w-5 h-5 text-emerald-300" /> : <MapPin className="w-5 h-5" />}
+          <span
+            className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+              !inspectedUnlocked
+                ? 'bg-slate-800/80 border-slate-600 text-slate-300'
+                : 'bg-amber-400/15 border-amber-400/30 text-amber-300'
+            }`}
+          >
+            {!inspectedUnlocked ? (
+              <Lock className="w-5 h-5 text-amber-300" />
+            ) : inspectedDone ? (
+              <Flag className="w-5 h-5 text-emerald-300" />
+            ) : (
+              <MapPin className="w-5 h-5" />
+            )}
           </span>
           <div className="min-w-0 space-y-0.5">
             <div className="text-xs font-mono text-amber-300 flex flex-wrap items-center gap-2">
@@ -647,16 +744,28 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             <div className="text-sm sm:text-base font-bold text-white">
               Misi {inspectedStage.nomor}: {inspectedStage.judul}
             </div>
-            <p className="text-xs sm:text-sm text-slate-300">{inspectedLandmark.lore}</p>
+            <p className="text-xs sm:text-sm text-slate-300">
+              {!inspectedUnlocked
+                ? `Terkunci — selesaikan Pos ${nextStage.nomor} (${nextStage.judul}) terlebih dahulu untuk membuka pos ini.`
+                : inspectedLandmark.lore}
+            </p>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={() => onNavigateStage(inspectedStage.id)}
+          onClick={() =>
+            inspectedUnlocked ? onNavigateStage(inspectedStage.id) : onNavigateStage(nextStage.id)
+          }
           className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <span>{inspectedDone ? 'Buka Kembali Pos Ini' : 'Berangkat ke Pos Ini'}</span>
+          <span>
+            {!inspectedUnlocked
+              ? `Mulai Pos ${nextStage.nomor}: ${nextStage.judul}`
+              : inspectedDone
+              ? 'Buka Kembali Pos Ini'
+              : 'Berangkat ke Pos Ini'}
+          </span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

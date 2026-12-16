@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Film, Presentation, Save, Video } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Copy, ExternalLink, Film, Lock, Presentation, Save, Video } from 'lucide-react';
 import type {
   CharacterRecord,
   LearningProgressRecord,
@@ -8,7 +8,7 @@ import type {
   StoryboardRecord,
   VideoEditingConfig,
 } from '../types/studio.ts';
-import { GOOGLE_FLOW_GUIDE_MODULES, ISLAMIC_HERO_PRESETS, RAMADHAN_DOA_PRESETS, type IslamicHeroPreset, type RamadhanDoaPreset } from '../data/curriculum.ts';
+import { GOOGLE_FLOW_GUIDE_MODULES, ISLAMIC_HERO_PRESETS, isStageUnlocked, RAMADHAN_DOA_PRESETS, type IslamicHeroPreset, type RamadhanDoaPreset } from '../data/curriculum.ts';
 
 interface ProductionStudioSectionProps {
   activeSubTab: 'google_flow' | 'video_editing' | 'presentasi';
@@ -209,39 +209,32 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
           </div>
 
           <div className="flex items-center gap-1 p-1 bg-[#070B14] border border-white/10 rounded-xl">
-            <button
-              type="button"
-              onClick={() => onChangeSubTab('google_flow')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                activeSubTab === 'google_flow'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              05. Google Flow
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeSubTab('video_editing')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                activeSubTab === 'video_editing'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              06. Video Editing
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeSubTab('presentasi')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                activeSubTab === 'presentasi'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              07. Presentasi
-            </button>
+            {([
+              { id: 'google_flow', label: '05. Google Flow' },
+              { id: 'video_editing', label: '06. Video Editing' },
+              { id: 'presentasi', label: '07. Presentasi' },
+            ] as const).map((tab) => {
+              const unlocked = isStageUnlocked(tab.id, progress?.tahapSelesai || []);
+              const active = activeSubTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onChangeSubTab(tab.id)}
+                  aria-disabled={!unlocked}
+                  className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-amber-400 text-slate-950 shadow-sm cursor-pointer'
+                      : unlocked
+                      ? 'text-slate-300 hover:text-white hover:bg-white/5 cursor-pointer'
+                      : 'text-slate-500 opacity-75 cursor-not-allowed'
+                  }`}
+                >
+                  {!unlocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
