@@ -28,6 +28,7 @@ import {
   startAdventureBgm,
   stopAdventureBgm,
 } from './lib/adventureAudio.ts';
+import { DispusipLogo } from './components/DispusipLogo.tsx';
 
 type TopView = 'home' | 'materials' | 'stage' | 'facilitator';
 
@@ -249,9 +250,10 @@ export default function App() {
               setView('home');
               setMobileMenuOpen(false);
             }}
-            className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
-            AI Creative Studio
+            <DispusipLogo className="w-9 h-9" />
+            <span>AI Creative Studio</span>
           </button>
 
           <nav aria-label="Navigasi Utama" className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
@@ -519,8 +521,11 @@ export default function App() {
       {/* Cinema Footer */}
       <footer className="border-t border-white/10 bg-[#070B14] mt-auto">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
-          <div>
-            AI Creative Learning Studio · Holiday Learning Class Batch 2 · Banyuwangi · 30–31 Desember 2026
+          <div className="flex items-center gap-3">
+            <DispusipLogo className="w-8 h-8" />
+            <span>
+              AI Creative Learning Studio · DISPUSIP Kabupaten Banyuwangi · Holiday Learning Class Batch 2 · 30–31 Desember 2026
+            </span>
           </div>
           <div className="flex items-center gap-5">
             <button

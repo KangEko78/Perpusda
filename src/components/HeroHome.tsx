@@ -17,6 +17,7 @@ import type {
 } from '../types/studio.ts';
 import { LEARNING_STAGES } from '../data/curriculum.ts';
 import { ExpeditionMap } from './ExpeditionMap.tsx';
+import { DispusipLogo } from './DispusipLogo.tsx';
 
 function getAdventureRank(completedCount: number): string {
   if (completedCount >= 8) return 'Sutradara Utama Ramadhan';
@@ -122,26 +123,34 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.4, delay: 0.08 }}
-              className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-amber-300 tracking-wide"
+              className="flex flex-wrap items-center gap-3.5"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-5 h-5 text-amber-300 shrink-0"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M14.5 3.5a7.5 7.5 0 1 0 6 12.1A6.5 6.5 0 0 1 14.5 3.5Z"
-                  fill="currentColor"
-                />
-                <path
-                  d="M18 5.2l.65 1.35L20 7.2l-1.35.65L18 9.2l-.65-1.35L16 7.2l1.35-.65L18 5.2Z"
-                  fill="currentColor"
-                />
-              </svg>
-              <span>
-                Holiday Learning Class Batch 2 · Menyambut Ramadhan Penuh Kebaikan · Banyuwangi
-              </span>
+              <DispusipLogo className="w-12 h-12 sm:w-14 sm:h-14 ring-2 ring-amber-400/55 shadow-[0_4px_20px_rgba(251,191,36,0.22)]" />
+              <div className="space-y-0.5">
+                <div className="text-xs sm:text-sm font-semibold text-white tracking-wide">
+                  DISPUSIP Kabupaten Banyuwangi
+                </div>
+                <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-4 h-4 text-amber-300 shrink-0"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M14.5 3.5a7.5 7.5 0 1 0 6 12.1A6.5 6.5 0 0 1 14.5 3.5Z"
+                      fill="currentColor"
+                    />
+                    <path
+                      d="M18 5.2l.65 1.35L20 7.2l-1.35.65L18 9.2l-.65-1.35L16 7.2l1.35-.65L18 5.2Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                  <span>
+                    Holiday Learning Class Batch 2 · Menyambut Ramadhan Penuh Kebaikan
+                  </span>
+                </div>
+              </div>
             </motion.div>
 
             <motion.h1
