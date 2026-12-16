@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowRight,
-  BookOpen,
   CalendarDays,
   Compass,
   ShieldCheck,
@@ -17,7 +15,7 @@ import type {
   ParticipantRecord,
   StoryboardRecord,
 } from '../types/studio.ts';
-import { LEARNING_STAGES, SPEAKER_MODULES } from '../data/curriculum.ts';
+import { LEARNING_STAGES } from '../data/curriculum.ts';
 import { ExpeditionMap } from './ExpeditionMap.tsx';
 
 function getAdventureRank(completedCount: number): string {
@@ -35,7 +33,7 @@ interface HeroHomeProps {
   activeStoryboard?: StoryboardRecord | null;
   completedStages: LearningStageId[];
   onNavigateStage: (stage: LearningStageId) => void;
-  onOpenMaterials: () => void;
+  onOpenMaterials?: () => void;
 }
 
 export const HeroHome: React.FC<HeroHomeProps> = ({
@@ -46,7 +44,6 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
   activeStoryboard,
   completedStages,
   onNavigateStage,
-  onOpenMaterials,
 }) => {
   const [heroImgError, setHeroImgError] = useState(false);
   const [dayFilter, setDayFilter] = useState<'all' | 'Hari 1' | 'Hari 2'>('all');
@@ -401,54 +398,6 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
           studentDisplayName={studentDisplayName}
           onNavigateStage={onNavigateStage}
         />
-      </section>
-
-      {/* Interactive 4-Speaker Quick Launch Strip */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-sky-400" />
-            <span>Materi Seru 4 Kakak Pemateri (Klik untuk Latihan Prompt)</span>
-          </h2>
-          <button
-            type="button"
-            onClick={onOpenMaterials}
-            className="text-xs sm:text-sm font-semibold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-          >
-            <span>Lihat Semua Materi</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {SPEAKER_MODULES.map((mod, idx) => (
-            <motion.button
-              key={mod.id}
-              type="button"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.04 * idx }}
-              whileHover={{ y: -4, scale: 1.015 }}
-              whileTap={{ scale: 0.985 }}
-              onClick={onOpenMaterials}
-              className="group bg-[#0F172A]/90 border border-white/10 hover:border-sky-400/50 rounded-2xl p-5 text-left flex flex-col justify-between gap-3 transition-colors cursor-pointer"
-            >
-              <div className="space-y-1.5">
-                <div className="text-xs font-mono text-sky-300 tabular-nums">
-                  {mod.durasiMenit} Menit · {mod.pemateri}
-                </div>
-                <div className="text-base font-bold text-white group-hover:text-amber-300 transition-colors">
-                  {mod.judul}
-                </div>
-                <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{mod.subjudul}</p>
-              </div>
-              <div className="text-xs font-semibold text-amber-300 inline-flex items-center gap-1 pt-2 border-t border-white/10">
-                <span>Buka Lab Prompt</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </motion.button>
-          ))}
-        </div>
       </section>
     </div>
   );
