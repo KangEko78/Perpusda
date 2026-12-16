@@ -101,7 +101,7 @@ export const BasecampLoadingOverlay: React.FC<BasecampLoadingOverlayProps> = ({
                   className="h-full w-full origin-left bg-gradient-to-r from-amber-500 via-amber-300 to-emerald-400 rounded-full"
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+              <div className="flex items-center justify-between text-xs font-mono text-slate-300">
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <Music className="w-3.5 h-3.5" />
                   <span>{bgmPlaying ? 'Audio Gerbang Aktif' : 'Audio Dijeda'}</span>

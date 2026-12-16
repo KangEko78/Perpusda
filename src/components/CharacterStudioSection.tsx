@@ -762,7 +762,7 @@ export const CharacterStudioSection: React.FC<CharacterStudioSectionProps> = ({
                         }`}
                       >
                         <div className="text-xs font-semibold truncate">{doa.judul}</div>
-                        <div className={`text-[11px] truncate ${active ? 'text-slate-900/80' : 'text-slate-400'}`}>
+                        <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
                           {doa.waktuSingkat}
                         </div>
                       </button>
@@ -796,7 +796,7 @@ export const CharacterStudioSection: React.FC<CharacterStudioSectionProps> = ({
                         key={tab.id}
                         type="button"
                         onClick={() => setHeroGenderFilter(tab.id)}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                           heroGenderFilter === tab.id
                             ? 'bg-amber-400 text-slate-950'
                             : 'text-slate-300 hover:text-white'
@@ -822,7 +822,7 @@ export const CharacterStudioSection: React.FC<CharacterStudioSectionProps> = ({
                         }`}
                       >
                         <div className="text-xs font-semibold truncate">{hero.nama}</div>
-                        <div className={`text-[11px] truncate ${active ? 'text-slate-900/80' : 'text-slate-400'}`}>
+                        <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
                           {hero.julukan}
                         </div>
                       </button>

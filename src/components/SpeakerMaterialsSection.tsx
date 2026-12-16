@@ -390,7 +390,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                   <button
                     type="button"
                     onClick={() => setLabPresetTab('doa')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
                       labPresetTab === 'doa' ? 'bg-emerald-400 text-slate-950' : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -399,7 +399,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                   <button
                     type="button"
                     onClick={() => setLabPresetTab('tokoh')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
                       labPresetTab === 'tokoh' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -425,7 +425,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                           }`}
                         >
                           <div className="text-xs font-semibold truncate">{doa.judul}</div>
-                          <div className={`text-[11px] truncate ${active ? 'text-slate-900/80' : 'text-slate-400'}`}>
+                          <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
                             {doa.waktuSingkat}
                           </div>
                         </button>
@@ -459,7 +459,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                           }`}
                         >
                           <div className="text-xs font-semibold truncate">{hero.nama}</div>
-                          <div className={`text-[11px] truncate ${active ? 'text-slate-900/80' : 'text-slate-400'}`}>
+                          <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
                             {hero.gender === 'putra' ? 'Putra' : 'Putri'} · {hero.julukan}
                           </div>
                         </button>

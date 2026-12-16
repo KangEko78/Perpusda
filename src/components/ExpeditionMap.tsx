@@ -157,7 +157,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
     <div className="space-y-4">
       {/* DESKTOP / TABLET REAL PARCHMENT PAPER EXPEDITION MAP (md+) */}
       <div className="hidden md:block rounded-2xl overflow-hidden border-2 border-[#7C5329]/70 bg-[#E6D3AE] shadow-[0_18px_50px_rgba(0,0,0,0.55)] select-none">
-        <div className="relative h-[535px] overflow-hidden bg-gradient-to-br from-[#EFE1C4] via-[#E3CEA4] to-[#D4B987]">
+        <div className="relative h-[565px] overflow-hidden bg-gradient-to-br from-[#EFE1C4] via-[#E3CEA4] to-[#D4B987]">
           {/* Real Generated Vintage Parchment Paper Map Artwork */}
           {!mapImgError && (
             <img
@@ -407,7 +407,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
               className="flex flex-col items-center"
             >
-              <div className="px-2.5 py-1 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5">
+              <div className="px-3 py-1 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-xs font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5">
                 <span
                   className="w-2 h-2 rounded-full shrink-0 border border-white/60"
                   style={{ backgroundColor: explorerColor }}
@@ -472,7 +472,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                   >
                     <StageIcon className="w-5 h-5" />
                     <span
-                      className={`absolute -top-2 -right-2 w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center border shadow-sm ${
+                      className={`absolute -top-2 -right-2 w-6 h-6 rounded-full text-xs font-mono font-bold flex items-center justify-center border shadow-sm ${
                         done
                           ? 'bg-emerald-950 border-emerald-200 text-emerald-200'
                           : isNext
@@ -486,7 +486,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
 
                   {/* Crisp Warm Parchment Label Plaque with High-Contrast Espresso Ink */}
                   <div
-                    className={`mt-2 w-[144px] lg:w-[180px] px-2.5 py-2 rounded-xl border backdrop-blur-sm text-center shadow-[0_6px_16px_rgba(44,24,16,0.22)] transition-colors ${
+                    className={`mt-2 w-[158px] lg:w-[204px] px-3 py-2.5 rounded-xl border backdrop-blur-sm text-center shadow-[0_6px_16px_rgba(44,24,16,0.22)] transition-colors ${
                       done
                         ? 'bg-[#ECFDF5]/95 border-emerald-700/60'
                         : isNext
@@ -497,19 +497,19 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                     }`}
                   >
                     <div
-                      className={`text-[10px] font-mono font-bold truncate ${
+                      className={`text-xs font-mono font-bold truncate ${
                         done ? 'text-emerald-800' : 'text-[#854D0E]'
                       }`}
                     >
                       {landmark.pos}
                     </div>
-                    <div className="text-xs font-bold text-[#29170B] truncate mt-0.5 group-hover:text-amber-800 transition-colors">
+                    <div className="text-[13px] lg:text-sm font-bold text-[#29170B] truncate mt-0.5 group-hover:text-amber-800 transition-colors">
                       {stage.judul}
                     </div>
-                    <div className="text-[10px] mt-0.5 flex items-center justify-center gap-1 truncate font-semibold">
+                    <div className="text-xs mt-0.5 flex items-center justify-center gap-1 truncate font-semibold">
                       {done ? (
                         <>
-                          <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                           <span className="text-emerald-800">Lencana Terbuka</span>
                         </>
                       ) : isNext ? (
@@ -526,25 +526,25 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
         </div>
 
         {/* Classic Parchment Cartography Map Legend Bar */}
-        <div className="border-t border-[#8C5E34]/45 bg-[#DFC99B] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#2C1810]">
+        <div className="border-t border-[#8C5E34]/45 bg-[#DFC99B] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#2C1810]">
           <div className="flex flex-wrap items-center gap-4 font-semibold">
             <span className="font-mono font-bold text-[#78350F] uppercase tracking-wider">
               Legenda Peta
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md bg-emerald-700 border border-emerald-200 inline-block" />
+              <span className="w-3.5 h-3.5 rounded-md bg-emerald-700 border border-emerald-200 inline-block" />
               <span>Pos Selesai (Lencana Terbuka)</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md bg-amber-600 border border-white inline-block" />
+              <span className="w-3.5 h-3.5 rounded-md bg-amber-600 border border-white inline-block" />
               <span>Pos Aktif / Misi Berikutnya</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-md bg-[#3B2313] border border-[#E7CFA3] inline-block" />
+              <span className="w-3.5 h-3.5 rounded-md bg-[#3B2313] border border-[#E7CFA3] inline-block" />
               <span>Pos Belum Ditempuh</span>
             </span>
           </div>
-          <div className="font-mono font-semibold text-[#5C3418]">
+          <div className="font-mono font-semibold text-xs text-[#5C3418]">
             Pos 01 Basecamp → Pos 08 Puncak Wisuda · Klik pos mana saja
           </div>
         </div>
@@ -611,12 +611,12 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                       <StageIcon className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-bold text-[#854D0E]">
+                      <div className="text-xs font-mono font-bold text-[#854D0E]">
                         {landmark.pos} · {stage.hari}
                       </div>
-                      <div className="text-sm font-bold text-[#29170B] mt-0.5">{stage.judul}</div>
-                      <p className="text-xs text-[#4A2D16] mt-1 leading-relaxed">{landmark.lore}</p>
-                      <div className="text-[11px] font-bold text-emerald-800 mt-1.5">
+                      <div className="text-base font-bold text-[#29170B] mt-0.5">{stage.judul}</div>
+                      <p className="text-xs sm:text-sm text-[#4A2D16] mt-1 leading-relaxed">{landmark.lore}</p>
+                      <div className="text-xs font-bold text-emerald-800 mt-1.5">
                         Lencana: {badgeTitle}
                       </div>
                     </div>

@@ -367,7 +367,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                       }`}
                     >
                       <div className="text-xs font-semibold truncate">{doa.judul}</div>
-                      <div className={`text-[11px] truncate ${active ? 'text-slate-900/80' : 'text-slate-400'}`}>
+                      <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
                         {doa.waktuSingkat}
                       </div>
                     </button>
@@ -413,7 +413,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                       }`}
                     >
                       <div className="text-xs font-semibold truncate">{hero.nama}</div>
-                      <div className={`text-[11px] truncate ${active ? 'text-slate-900/80' : 'text-slate-400'}`}>
+                      <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
                         {hero.gender === 'putra' ? 'Putra' : 'Putri'} · {hero.julukan}
                       </div>
                     </button>
@@ -462,7 +462,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-400">1. Kartu Dunia / Tempat</div>
+              <div className="text-xs font-semibold text-slate-300">1. Kartu Dunia / Tempat</div>
               <div className="flex flex-wrap gap-1.5">
                 {STORY_QUEST_DECK.latar.map((item) => (
                   <button
@@ -481,7 +481,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
               </div>
             </div>
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-400">2. Kartu Rintangan</div>
+              <div className="text-xs font-semibold text-slate-300">2. Kartu Rintangan</div>
               <div className="flex flex-wrap gap-1.5">
                 {STORY_QUEST_DECK.konflik.map((item) => (
                   <button
@@ -500,7 +500,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
               </div>
             </div>
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-400">3. Kartu Pesan Kebaikan</div>
+              <div className="text-xs font-semibold text-slate-300">3. Kartu Pesan Kebaikan</div>
               <div className="flex flex-wrap gap-1.5">
                 {STORY_QUEST_DECK.pesan.map((item) => (
                   <button
@@ -684,28 +684,28 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     className="group flex flex-col justify-between gap-2.5 p-3.5 rounded-xl bg-[#070B14] border border-white/15 hover:border-amber-400/70 text-left transition-colors cursor-pointer"
                   >
                     <div className="space-y-2 w-full">
-                      <div className="flex items-center justify-between gap-1 text-[11px] font-mono text-amber-300">
+                      <div className="flex items-center justify-between gap-1 text-xs font-mono text-amber-300">
                         <span>Panel 0{scene.sceneNumber}</span>
-                        <span className="truncate text-slate-400">{scene.stageLabel}</span>
+                        <span className="truncate text-slate-300">{scene.stageLabel}</span>
                       </div>
 
                       {/* Stylized Cinema Frame Vignette */}
                       <div
-                        className="h-20 rounded-lg border border-white/15 p-2 flex flex-col justify-between overflow-hidden"
+                        className="h-24 rounded-lg border border-white/15 p-2.5 flex flex-col justify-between overflow-hidden"
                         style={{
                           background: `linear-gradient(135deg, ${cA}35, #0B1120 65%, ${cB}30)`,
                         }}
                       >
-                        <div className="text-[11px] font-bold text-white line-clamp-1 group-hover:text-amber-300 transition-colors">
+                        <div className="text-xs font-bold text-white line-clamp-1 group-hover:text-amber-300 transition-colors">
                           {scene.judulAdegan}
                         </div>
-                        <div className="text-[11px] text-slate-200 line-clamp-2 leading-snug bg-[#070B14]/80 rounded-md px-2 py-1 border border-white/10">
+                        <div className="text-xs text-slate-200 line-clamp-2 leading-snug bg-[#070B14]/80 rounded-md px-2 py-1 border border-white/10">
                           “{scene.dialog}”
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-sky-300 truncate w-full">
+                    <div className="text-xs text-sky-300 truncate w-full">
                       Kamera: {scene.gerakanKamera}
                     </div>
                   </button>

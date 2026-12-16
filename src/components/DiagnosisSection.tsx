@@ -235,7 +235,7 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
                   <Award className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-mono text-slate-400">Penjelajah Resmi</div>
+                  <div className="text-xs font-mono text-slate-300">Penjelajah Resmi</div>
                   <div className="text-base sm:text-lg font-bold text-white truncate">
                     {existingDiagnosis.namaSiswa || participant?.nama || '-'}
                   </div>
@@ -247,14 +247,14 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
 
               <div className="p-4 rounded-2xl bg-amber-400/10 border border-amber-400/25 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-xs text-amber-200/80">Skor Bekal Awal</div>
+                  <div className="text-xs text-amber-200/90">Skor Bekal Awal</div>
                   <div className="text-3xl sm:text-4xl font-bold text-white mt-0.5 tabular-nums">
                     {existingDiagnosis.skorPengetahuan}
-                    <span className="text-base font-medium text-slate-400"> / 100</span>
+                    <span className="text-base font-medium text-slate-300"> / 100</span>
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[11px] font-mono text-slate-400">Gelar Awal</div>
+                  <div className="text-xs font-mono text-slate-300">Gelar Awal</div>
                   <div className="text-sm font-bold text-amber-300 mt-0.5">
                     {existingDiagnosis.kategoriKemampuan}
                   </div>
@@ -415,11 +415,11 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
                   <Compass className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-mono text-amber-300">Kartu Paspor Resmi</div>
+                  <div className="text-xs font-mono text-amber-300">Kartu Paspor Resmi</div>
                   <div className="text-sm font-bold text-white truncate">
                     {namaSiswa.trim() || 'Nama Penjelajah...'}
                   </div>
-                  <div className="text-xs text-slate-400 truncate">
+                  <div className="text-xs text-slate-300 truncate">
                     {asalSekolah.trim() || 'Asal Sekolah...'}
                   </div>
                 </div>
@@ -677,7 +677,7 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
                         }`}
                       >
                         <div className="text-xs sm:text-sm font-bold">{opt.value}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">{opt.hint}</div>
+                        <div className="text-xs text-slate-300 mt-0.5">{opt.hint}</div>
                       </button>
                     );
                   })}
@@ -707,7 +707,7 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
                         }`}
                       >
                         <div className="text-xs sm:text-sm font-bold">{opt.value}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">{opt.hint}</div>
+                        <div className="text-xs text-slate-300 mt-0.5">{opt.hint}</div>
                       </button>
                     );
                   })}
@@ -737,7 +737,7 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
                         }`}
                       >
                         <div className="text-xs sm:text-sm font-bold">{opt.value}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">{opt.hint}</div>
+                        <div className="text-xs text-slate-300 mt-0.5">{opt.hint}</div>
                       </button>
                     );
                   })}

@@ -223,7 +223,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
                   <span className="text-lg font-bold text-white tabular-nums leading-none">
                     {completedStages.length}/8
                   </span>
-                  <span className="text-[11px] font-medium text-amber-300 mt-1">Lencana</span>
+                  <span className="text-xs font-medium text-amber-300 mt-1">Lencana</span>
                 </div>
               </div>
 

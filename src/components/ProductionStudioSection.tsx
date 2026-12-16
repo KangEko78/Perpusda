@@ -315,7 +315,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                     <button
                       type="button"
                       onClick={() => setFlowPresetTab('doa')}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
                         flowPresetTab === 'doa' ? 'bg-emerald-400 text-slate-950' : 'text-slate-300 hover:text-white'
                       }`}
                     >
@@ -324,7 +324,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                     <button
                       type="button"
                       onClick={() => setFlowPresetTab('tokoh')}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors ${
                         flowPresetTab === 'tokoh' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
                       }`}
                     >
