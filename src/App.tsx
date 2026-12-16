@@ -684,6 +684,10 @@ export default function App() {
         totalCompleted={completedStages.length}
         onClose={() => setUnlockedBadgeStage(null)}
         onGoNextStage={(stage) => navigateToStage(stage)}
+        onGoMap={() => {
+          setView('home');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       <BasecampLoadingOverlay

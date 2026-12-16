@@ -9,6 +9,7 @@ interface BadgeUnlockCelebrationProps {
   totalCompleted: number;
   onClose: () => void;
   onGoNextStage?: (stage: LearningStageId) => void;
+  onGoMap?: () => void;
 }
 
 export const BadgeUnlockCelebration: React.FC<BadgeUnlockCelebrationProps> = ({
@@ -16,6 +17,7 @@ export const BadgeUnlockCelebration: React.FC<BadgeUnlockCelebrationProps> = ({
   totalCompleted,
   onClose,
   onGoNextStage,
+  onGoMap,
 }) => {
   useEffect(() => {
     if (!unlockedStage) return;
@@ -94,14 +96,26 @@ export const BadgeUnlockCelebration: React.FC<BadgeUnlockCelebrationProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={onClose}
                 className="min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 text-sm font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
               >
-                Tetap di Halaman Ini
+                Tetap di Sini
               </button>
+              {onGoMap && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onGoMap();
+                  }}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-sky-400/40 bg-sky-500/15 text-sm font-semibold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
+                >
+                  Lihat di Peta
+                </button>
+              )}
               {nextStage && onGoNextStage && (
                 <button
                   type="button"

@@ -13,6 +13,7 @@ import {
   MapPin,
   Palette,
   Presentation,
+  RotateCcw,
   Scissors,
   Sparkles,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ export interface StageSummary {
 }
 
 interface ExpeditionMapProps {
+  participantId?: string;
   stages: StageSummary[];
   completedStages: LearningStageId[];
   nextStage: StageSummary;
@@ -109,6 +111,71 @@ const MAP_COORDS: Record<LearningStageId, { x: number; y: number; xPct: string; 
 const FULL_ROUTE_PATH =
   'M 145 135 C 235 78, 295 85, 380 95 C 465 105, 535 150, 620 140 C 705 130, 785 85, 855 100 C 940 118, 945 335, 855 365 C 775 392, 705 415, 620 405 C 535 395, 465 350, 380 360 C 295 370, 225 410, 145 395';
 
+interface RouteSegment {
+  p0: [number, number];
+  p1: [number, number];
+  p2: [number, number];
+  p3: [number, number];
+  vehicle: 'walker' | 'boat';
+}
+
+// 7 cubic Bezier segments matching FULL_ROUTE_PATH (Seg 3 crosses Selat Banyuwangi by boat)
+const ROUTE_SEGMENTS: RouteSegment[] = [
+  { p0: [145, 135], p1: [235, 78], p2: [295, 85], p3: [380, 95], vehicle: 'walker' },
+  { p0: [380, 95], p1: [465, 105], p2: [535, 150], p3: [620, 140], vehicle: 'walker' },
+  { p0: [620, 140], p1: [705, 130], p2: [785, 85], p3: [855, 100], vehicle: 'walker' },
+  { p0: [855, 100], p1: [940, 118], p2: [945, 335], p3: [855, 365], vehicle: 'boat' },
+  { p0: [855, 365], p1: [775, 392], p2: [705, 415], p3: [620, 405], vehicle: 'walker' },
+  { p0: [620, 405], p1: [535, 395], p2: [465, 350], p3: [380, 360], vehicle: 'walker' },
+  { p0: [380, 360], p1: [295, 370], p2: [225, 410], p3: [145, 395], vehicle: 'walker' },
+];
+
+function evalRouteAtProgress(progressIndex: number): {
+  x: number;
+  y: number;
+  xPct: string;
+  yPct: string;
+  facing: 1 | -1;
+  vehicle: 'walker' | 'boat';
+  segmentIdx: number;
+} {
+  const clamped = Math.max(0, Math.min(ROUTE_SEGMENTS.length, progressIndex));
+  const isEnd = clamped >= ROUTE_SEGMENTS.length;
+  const segIdx = isEnd ? ROUTE_SEGMENTS.length - 1 : Math.floor(clamped);
+  const t = isEnd ? 1 : clamped - segIdx;
+  const seg = ROUTE_SEGMENTS[segIdx];
+
+  const mt = 1 - t;
+  const x =
+    mt * mt * mt * seg.p0[0] +
+    3 * mt * mt * t * seg.p1[0] +
+    3 * mt * t * t * seg.p2[0] +
+    t * t * t * seg.p3[0];
+  const y =
+    mt * mt * mt * seg.p0[1] +
+    3 * mt * mt * t * seg.p1[1] +
+    3 * mt * t * t * seg.p2[1] +
+    t * t * t * seg.p3[1];
+
+  const dx =
+    3 * mt * mt * (seg.p1[0] - seg.p0[0]) +
+    6 * mt * t * (seg.p2[0] - seg.p1[0]) +
+    3 * t * t * (seg.p3[0] - seg.p2[0]);
+
+  const facing: 1 | -1 = dx < -0.5 ? -1 : dx > 0.5 ? 1 : segIdx >= 4 ? -1 : 1;
+  const inStrait = seg.vehicle === 'boat' && t > 0.04 && t < 0.96;
+
+  return {
+    x,
+    y,
+    xPct: `${(x / 1000) * 100}%`,
+    yPct: `${(y / 520) * 100}%`,
+    facing,
+    vehicle: inStrait ? 'boat' : 'walker',
+    segmentIdx: segIdx,
+  };
+}
+
 // Subtle golden sparkles near sky/sea margins on the parchment
 const MAP_SPARKLES: { cx: number; cy: number; r: number; delay: number }[] = [
   { cx: 74, cy: 48, r: 2.0, delay: 0.2 },
@@ -119,6 +186,7 @@ const MAP_SPARKLES: { cx: number; cy: number; r: number; delay: number }[] = [
 ];
 
 export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
+  participantId = 'default',
   stages,
   completedStages,
   nextStage,
@@ -131,30 +199,104 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
   const [lockedNoticeStage, setLockedNoticeStage] = useState<StageSummary | null>(null);
   const [mapImgError, setMapImgError] = useState(false);
 
+  const targetStageIndex = useMemo(() => {
+    if (completedStages.length >= stages.length) return stages.length - 1;
+    const idx = stages.findIndex((s) => s.id === nextStage.id);
+    return idx >= 0 ? idx : 0;
+  }, [completedStages.length, nextStage.id, stages]);
+
+  const [travelFloat, setTravelFloat] = useState<number>(targetStageIndex);
+  const [isMoving, setIsMoving] = useState<boolean>(false);
+  const [replayNonce, setReplayNonce] = useState<number>(0);
+
   useEffect(() => {
     setInspectedStageId(nextStage.id);
     setLockedNoticeStage(null);
   }, [nextStage.id]);
+
+  // Trigger curved-path walking/boat animation when advancing from a previous Pos (e.g. Pos 1 -> Pos 2) or replaying
+  useEffect(() => {
+    const storageKey = `hlc2_map_pos_${participantId}`;
+    let startIdx = targetStageIndex;
+
+    if (replayNonce > 0) {
+      startIdx = 0;
+    } else if (typeof window !== 'undefined') {
+      const savedRaw = window.localStorage.getItem(storageKey);
+      if (savedRaw !== null) {
+        const parsed = Number(savedRaw);
+        if (!Number.isNaN(parsed) && parsed < targetStageIndex) {
+          startIdx = Math.max(0, parsed);
+        }
+      } else {
+        window.localStorage.setItem(storageKey, String(targetStageIndex));
+      }
+    }
+
+    if (startIdx >= targetStageIndex) {
+      setTravelFloat(targetStageIndex);
+      setIsMoving(false);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(storageKey, String(targetStageIndex));
+      }
+      return;
+    }
+
+    const delta = targetStageIndex - startIdx;
+    const durationMs = Math.min(3400, Math.max(1850, delta * 1450));
+    let rafId = 0;
+    let startTime = 0;
+
+    setTravelFloat(startIdx);
+    setIsMoving(true);
+
+    const step = (ts: number) => {
+      if (!startTime) startTime = ts;
+      const elapsed = ts - startTime;
+      const rawT = Math.min(1, elapsed / durationMs);
+      // Smooth easeInOutCubic so explorer accelerates & lands gently
+      const easedT =
+        rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+      setTravelFloat(startIdx + delta * easedT);
+
+      if (rawT < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        setTravelFloat(targetStageIndex);
+        setIsMoving(false);
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(storageKey, String(targetStageIndex));
+        }
+      }
+    };
+
+    const delayTimer = window.setTimeout(() => {
+      rafId = window.requestAnimationFrame(step);
+    }, 220);
+
+    return () => {
+      window.clearTimeout(delayTimer);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [participantId, targetStageIndex, replayNonce]);
 
   const inspectedStage = useMemo(
     () => stages.find((s) => s.id === inspectedStageId) || nextStage,
     [stages, inspectedStageId, nextStage]
   );
 
-  const explorerTargetId =
-    completedStages.length >= stages.length ? 'evaluasi' : nextStage.id;
-  const explorerCoord = MAP_COORDS[explorerTargetId];
+  const explorerPose = useMemo(() => evalRouteAtProgress(travelFloat), [travelFloat]);
   const explorerColor = activeCharacter?.paletWarna?.[0] || '#FBBF24';
 
   const routeProgress = useMemo(() => {
-    if (completedStages.length === 0) return 0.04;
-    if (completedStages.length >= stages.length) return 1;
-    let furthestIndex = 0;
-    stages.forEach((s, i) => {
-      if (completedStages.includes(s.id)) furthestIndex = i;
-    });
-    return Math.min(1, Math.max(0.08, (furthestIndex + 0.5) / (stages.length - 1)));
-  }, [completedStages, stages]);
+    const maxSeg = Math.max(1, ROUTE_SEGMENTS.length);
+    return Math.min(1, Math.max(0.035, travelFloat / maxSeg));
+  }, [travelFloat]);
+
+  const activeTravelTarget = useMemo(() => {
+    const nextIdx = Math.min(stages.length - 1, Math.ceil(travelFloat));
+    return stages[nextIdx] || nextStage;
+  }, [nextStage, stages, travelFloat]);
 
   const inspectedLandmark = STAGE_LANDMARKS[inspectedStage.id];
   const inspectedDone = completedStages.includes(inspectedStage.id);
@@ -340,16 +482,15 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               strokeLinecap="round"
             />
 
-            {/* Animated Ink Progress Trail */}
-            <motion.path
+            {/* Animated Ink Progress Trail synced with Explorer footsteps */}
+            <path
               d={FULL_ROUTE_PATH}
               fill="none"
               stroke="url(#inkRouteGrad)"
               strokeWidth="5.2"
               strokeLinecap="round"
-              initial={{ pathLength: 0.04 }}
-              animate={{ pathLength: routeProgress }}
-              transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+              pathLength={1}
+              strokeDasharray={`${routeProgress} 1`}
             />
 
             {/* Travelling Ink Pulse */}
@@ -409,34 +550,188 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             <Award className="w-5 h-5" />
           </div>
 
-          {/* Animated Explorer Token Marker floating above the active mission */}
-          <motion.div
-            aria-hidden="true"
-            initial={false}
-            animate={{
-              left: explorerCoord.xPct,
-              top: explorerCoord.yPct,
-            }}
-            transition={{ type: 'spring', stiffness: 120, damping: 18 }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none"
-          >
-            <motion.div
-              animate={{ y: [-35, -43, -35] }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="flex flex-col items-center"
-            >
-              <div className="px-3 py-1 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-xs font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0 border border-white/60"
-                  style={{ backgroundColor: explorerColor }}
-                />
-                <span>
-                  {activeCharacter?.namaKarakter || studentDisplayName.split(' ')[0]} · Di Sini
-                </span>
+          {/* Animated Explorer Character (Walking on Land, Sailboat on Strait) */}
+          {(() => {
+            const stridePhase = isMoving ? Math.sin(travelFloat * Math.PI * 18) : 0;
+            const legDeg = isMoving ? stridePhase * 28 : 0;
+            const armDeg = isMoving ? -stridePhase * 24 : 0;
+            const bounceY = isMoving ? -Math.abs(stridePhase) * 4.5 : 0;
+
+            return (
+              <div
+                aria-hidden="true"
+                style={{
+                  left: explorerPose.xPct,
+                  top: explorerPose.yPct,
+                }}
+                className="absolute -translate-x-1/2 -translate-y-[84%] z-30 pointer-events-none will-change-[left,top]"
+              >
+                <div className="flex flex-col items-center">
+                  {/* Status Tag */}
+                  <div className="mb-1 px-2.5 py-0.5 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-xs font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0 border border-white/60"
+                      style={{ backgroundColor: explorerColor }}
+                    />
+                    <span>
+                      {activeCharacter?.namaKarakter || studentDisplayName.split(' ')[0]} ·{' '}
+                      {isMoving
+                        ? explorerPose.vehicle === 'boat'
+                          ? `Berlayar ke Pos ${activeTravelTarget.nomor}...`
+                          : `Menuju Pos ${activeTravelTarget.nomor}...`
+                        : `Di Pos ${nextStage.nomor}`}
+                    </span>
+                  </div>
+
+                  {/* Character or Boat Sprite */}
+                  {explorerPose.vehicle === 'boat' ? (
+                    <div
+                      style={{
+                        transform: `translateY(${Math.sin(travelFloat * Math.PI * 10) * 2.5}px) rotate(${
+                          Math.sin(travelFloat * Math.PI * 8) * 3
+                        }deg)`,
+                      }}
+                      className="relative drop-shadow-[0_4px_6px_rgba(44,24,16,0.45)]"
+                    >
+                      <svg viewBox="0 0 64 54" className="w-14 h-12" fill="none">
+                        {/* Sea Wake Ripples */}
+                        <path
+                          d="M 8 46 Q 20 43 32 46 T 56 46"
+                          stroke="#0284C7"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                        {/* Boat Hull */}
+                        <path
+                          d="M 10 34 L 54 34 L 46 44 L 18 44 Z"
+                          fill="#78350F"
+                          stroke="#2C1810"
+                          strokeWidth="2"
+                        />
+                        {/* Mast & Flag */}
+                        <line x1="30" y1="8" x2="30" y2="34" stroke="#3E1D07" strokeWidth="2.4" />
+                        <path
+                          d="M 31 9 L 48 30 L 31 30 Z"
+                          fill="#FFFBEB"
+                          stroke="#92400E"
+                          strokeWidth="1.4"
+                        />
+                        <path d="M 30 9 L 20 13 L 30 17 Z" fill={explorerColor} />
+                        {/* Mini Explorer Standing on Boat */}
+                        <circle cx="22" cy="24" r="4.5" fill="#FDBA74" stroke="#2C1810" strokeWidth="1.4" />
+                        <path d="M 18 22 Q 22 18 26 22 Z" fill="#1E293B" />
+                        <rect
+                          x="18.5"
+                          y="28"
+                          width="7"
+                          height="7"
+                          rx="2"
+                          fill={explorerColor}
+                          stroke="#2C1810"
+                          strokeWidth="1.3"
+                        />
+                      </svg>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        transform: `translateY(${bounceY}px) scaleX(${explorerPose.facing})`,
+                      }}
+                      className="relative drop-shadow-[0_4px_6px_rgba(44,24,16,0.48)]"
+                    >
+                      {/* Little Dust Sparkles Behind Feet While Walking */}
+                      {isMoving && (
+                        <span className="absolute -left-2 bottom-1 w-2 h-2 rounded-full bg-amber-300/80 animate-ping" />
+                      )}
+                      <svg viewBox="0 0 48 54" className="w-11 h-12" fill="none">
+                        {/* Soft Ground Shadow */}
+                        <ellipse cx="24" cy="50" rx="10" ry="3" fill="rgba(44,24,16,0.32)" />
+                        {/* Back Leg */}
+                        <g transform={`rotate(${-legDeg} 22 34)`}>
+                          <line
+                            x1="22"
+                            y1="34"
+                            x2="19"
+                            y2="46"
+                            stroke="#1E293B"
+                            strokeWidth="4.2"
+                            strokeLinecap="round"
+                          />
+                          <circle cx="19" cy="47" r="2.6" fill="#78350F" />
+                        </g>
+                        {/* Explorer Cape */}
+                        <path
+                          d="M 18 22 L 10 36 L 20 35 Z"
+                          fill={explorerColor}
+                          stroke="#2C1810"
+                          strokeWidth="1.4"
+                        />
+                        {/* Front Leg */}
+                        <g transform={`rotate(${legDeg} 26 34)`}>
+                          <line
+                            x1="26"
+                            y1="34"
+                            x2="29"
+                            y2="46"
+                            stroke="#0F172A"
+                            strokeWidth="4.2"
+                            strokeLinecap="round"
+                          />
+                          <circle cx="29" cy="47" r="2.6" fill="#78350F" />
+                        </g>
+                        {/* Body Tunic */}
+                        <rect
+                          x="17"
+                          y="21"
+                          width="14"
+                          height="15"
+                          rx="4"
+                          fill="#0F766E"
+                          stroke="#2C1810"
+                          strokeWidth="1.6"
+                        />
+                        {/* Gold Sash */}
+                        <line x1="18" y1="29" x2="30" y2="29" stroke="#FBBF24" strokeWidth="2.4" />
+                        {/* Head + Friendly Face + Peci/Explorer Cap */}
+                        <circle cx="24" cy="13" r="7.5" fill="#FDBA74" stroke="#2C1810" strokeWidth="1.6" />
+                        <path
+                          d="M 17 10 Q 24 3 31 10 L 30 12 L 18 12 Z"
+                          fill="#1E293B"
+                          stroke="#2C1810"
+                          strokeWidth="1.2"
+                        />
+                        <circle cx="27" cy="14" r="1.2" fill="#1E293B" />
+                        <path d="M 26 17 Q 28 18.2 29.5 16.8" stroke="#9A3412" strokeWidth="1.2" strokeLinecap="round" />
+                        {/* Front Arm Holding Glowing Golden Lantern */}
+                        <g transform={`rotate(${armDeg} 27 24)`}>
+                          <line
+                            x1="27"
+                            y1="24"
+                            x2="36"
+                            y2="29"
+                            stroke="#FDBA74"
+                            strokeWidth="3.2"
+                            strokeLinecap="round"
+                          />
+                          <line x1="36" y1="29" x2="36" y2="33" stroke="#78350F" strokeWidth="1.3" />
+                          <rect
+                            x="33"
+                            y="33"
+                            width="6"
+                            height="7.5"
+                            rx="1.5"
+                            fill="#FDE68A"
+                            stroke="#B45309"
+                            strokeWidth="1.3"
+                          />
+                        </g>
+                      </svg>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="w-0 h-0 border-x-[5px] border-x-transparent border-t-[6px] border-t-[#2C1810]/95" />
-            </motion.div>
-          </motion.div>
+            );
+          })()}
 
           {/* 8 Interactive Wax-Seal & Parchment Note Checkpoints */}
           {stages.map((stage, stageIdx) => {
@@ -580,8 +875,21 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               <span>Terkunci (Urut dari Pos 01)</span>
             </span>
           </div>
-          <div className="font-mono font-semibold text-xs text-[#5C3418]">
-            Wajib berurutan: Pos 01 Basecamp → Pos 08 Puncak Wisuda
+          <div className="flex flex-wrap items-center gap-3">
+            {targetStageIndex > 0 && (
+              <button
+                type="button"
+                onClick={() => setReplayNonce((n) => n + 1)}
+                disabled={isMoving}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5C3418] text-amber-100 text-xs font-bold hover:bg-[#3B2313] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${isMoving ? 'animate-spin' : ''}`} />
+                <span>{isMoving ? 'Sedang Berjalan...' : 'Putar Ulang Perjalanan'}</span>
+              </button>
+            )}
+            <div className="font-mono font-semibold text-xs text-[#5C3418]">
+              Wajib berurutan: Pos 01 → Pos 08
+            </div>
           </div>
         </div>
       </div>

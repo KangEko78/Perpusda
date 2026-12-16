@@ -408,6 +408,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
 
         {/* Interactive Animated Topographic Expedition Map */}
         <ExpeditionMap
+          participantId={activeParticipant?.participantId || 'default'}
           stages={LEARNING_STAGES}
           completedStages={completedStages}
           nextStage={nextStage}
