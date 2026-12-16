@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import type {
@@ -20,6 +20,8 @@ import { StoryboardSection } from './components/StoryboardSection.tsx';
 import { ProductionStudioSection } from './components/ProductionStudioSection.tsx';
 import { EvaluationSection } from './components/EvaluationSection.tsx';
 import { FacilitatorDashboard } from './components/FacilitatorDashboard.tsx';
+import { DirectorPassportBar } from './components/DirectorPassportBar.tsx';
+import { BadgeUnlockCelebration } from './components/BadgeUnlockCelebration.tsx';
 
 type TopView = 'home' | 'materials' | 'stage' | 'facilitator';
 
@@ -40,6 +42,8 @@ export default function App() {
   const [activeStage, setActiveStage] = useState<LearningStageId>('diagnosis');
   const [prefilledPrompts, setPrefilledPrompts] = useState<Partial<Record<LearningStageId, string>>>({});
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [unlockedBadgeStage, setUnlockedBadgeStage] = useState<LearningStageId | null>(null);
+  const prevCompletedRef = useRef<{ participantId: string; stages: LearningStageId[] } | null>(null);
 
   const loadState = useCallback(async () => {
     try {
@@ -175,6 +179,20 @@ export default function App() {
   };
 
   const completedStages = activeProgress?.tahapSelesai ?? [];
+
+  useEffect(() => {
+    if (loading || !activeParticipantId) return;
+    const prev = prevCompletedRef.current;
+    if (!prev || prev.participantId !== activeParticipantId) {
+      prevCompletedRef.current = { participantId: activeParticipantId, stages: [...completedStages] };
+      return;
+    }
+    const newlyAdded = completedStages.find((stageId) => !prev.stages.includes(stageId));
+    prevCompletedRef.current = { participantId: activeParticipantId, stages: [...completedStages] };
+    if (newlyAdded) {
+      setUnlockedBadgeStage(newlyAdded);
+    }
+  }, [loading, activeParticipantId, completedStages]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -342,6 +360,16 @@ export default function App() {
         </div>
       )}
 
+      {/* Adventure Companion Passport Bar */}
+      {view === 'stage' && activeStage !== 'diagnosis' && (
+        <DirectorPassportBar
+          participant={activeParticipant}
+          diagnosis={activeDiagnosis}
+          character={activeCharacter}
+          completedStages={completedStages}
+        />
+      )}
+
       {/* Main Content */}
       <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
         {loading ? (
@@ -469,6 +497,13 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      <BadgeUnlockCelebration
+        unlockedStage={unlockedBadgeStage}
+        totalCompleted={completedStages.length}
+        onClose={() => setUnlockedBadgeStage(null)}
+        onGoNextStage={(stage) => navigateToStage(stage)}
+      />
     </div>
     </MotionConfig>
   );

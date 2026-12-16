@@ -1,19 +1,11 @@
 import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
-  Award,
   BookOpen,
   CalendarDays,
-  CheckCircle2,
   Clapperboard,
-  ClipboardCheck,
   Compass,
-  Film,
-  Lock,
-  Palette,
-  Presentation,
-  Scissors,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -26,7 +18,15 @@ import type {
   ParticipantRecord,
   StoryboardRecord,
 } from '../types/studio.ts';
-import { LEARNING_STAGES, MISSION_BADGES, SPEAKER_MODULES } from '../data/curriculum.ts';
+import { LEARNING_STAGES, SPEAKER_MODULES } from '../data/curriculum.ts';
+import { ExpeditionMap } from './ExpeditionMap.tsx';
+
+function getAdventureRank(completedCount: number): string {
+  if (completedCount >= 8) return 'Sutradara Utama Ramadhan';
+  if (completedCount >= 5) return 'Kreator Film Petualang';
+  if (completedCount >= 2) return 'Peracik Pahlawan Muda';
+  return 'Penjelajah Pemula';
+}
 
 interface HeroHomeProps {
   participants: ParticipantRecord[];
@@ -38,17 +38,6 @@ interface HeroHomeProps {
   onNavigateStage: (stage: LearningStageId) => void;
   onOpenMaterials: () => void;
 }
-
-const STAGE_ICONS: Record<LearningStageId, React.ComponentType<{ className?: string }>> = {
-  diagnosis: ClipboardCheck,
-  selfie_superhero: Sparkles,
-  character_design: Palette,
-  storyboard: Clapperboard,
-  google_flow: Film,
-  video_editing: Scissors,
-  presentasi: Presentation,
-  evaluasi: Award,
-};
 
 export const HeroHome: React.FC<HeroHomeProps> = ({
   participants,
@@ -66,8 +55,6 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
   const progressPct = Math.round((completedStages.length / LEARNING_STAGES.length) * 100);
   const nextStage =
     LEARNING_STAGES.find((s) => !completedStages.includes(s.id)) || LEARNING_STAGES[0];
-  const filteredStages =
-    dayFilter === 'all' ? LEARNING_STAGES : LEARNING_STAGES.filter((s) => s.hari === dayFilter);
 
   const studentDisplayName =
     activeDiagnosis?.namaSiswa ||
@@ -259,9 +246,21 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               </div>
 
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-xs font-medium text-sky-300">Kartu Sutradara Muda</div>
+                <div className="text-xs font-medium text-sky-300">
+                  Paspor Petualang · {getAdventureRank(completedStages.length)}
+                </div>
                 <div className="text-lg font-bold text-white truncate">{studentDisplayName}</div>
                 <div className="text-xs sm:text-sm text-slate-300 truncate">{studentDisplaySchool}</div>
+                {activeCharacter && (
+                  <div className="text-xs font-semibold text-amber-300 truncate pt-0.5 flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-sm inline-block shrink-0"
+                      style={{ backgroundColor: activeCharacter.paletWarna?.[0] || '#F59E0B' }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">Tokoh: {activeCharacter.namaKarakter}</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -407,95 +406,16 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
           </div>
         </div>
 
-        {/* Mission Grid with AnimatePresence */}
-        <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <AnimatePresence mode="popLayout">
-            {filteredStages.map((stage, idx) => {
-              const done = completedStages.includes(stage.id);
-              const isNext = !done && nextStage.id === stage.id;
-              const badgeTitle = MISSION_BADGES[stage.id];
-              const StageIcon = STAGE_ICONS[stage.id];
-              return (
-                <motion.button
-                  key={stage.id}
-                  layout
-                  type="button"
-                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.96 }}
-                  transition={{ duration: 0.25, delay: idx * 0.03 }}
-                  whileHover={{ y: -5, scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => onNavigateStage(stage.id)}
-                  className={`group min-h-[154px] flex flex-col justify-between gap-3 p-5 rounded-2xl border text-left transition-colors cursor-pointer ${
-                    done
-                      ? 'bg-emerald-500/15 border-emerald-400/50 hover:border-emerald-300'
-                      : isNext
-                      ? 'bg-amber-400/10 border-amber-400/70 hover:bg-amber-400/15'
-                      : 'bg-[#070B14]/75 border-white/15 hover:bg-[#111A2E] hover:border-sky-400/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 w-full">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 group-hover:-rotate-3 ${
-                          done
-                            ? 'bg-emerald-400/20 text-emerald-300'
-                            : isNext
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-white/10 text-sky-300'
-                        }`}
-                      >
-                        <StageIcon className="w-4 h-4" />
-                      </span>
-                      <div className="text-xs font-mono font-semibold text-amber-300 tabular-nums">
-                        Misi {stage.nomor} · {stage.hari}
-                      </div>
-                    </div>
-                    {done ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" aria-label="Lencana terbuka" />
-                    ) : (
-                      <Lock
-                        className={`w-4 h-4 shrink-0 transition-colors ${
-                          isNext ? 'text-amber-300' : 'text-slate-500 group-hover:text-sky-300'
-                        }`}
-                        aria-label="Misi siap dimulai"
-                      />
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-base font-bold text-white group-hover:text-amber-300 transition-colors">
-                      {stage.judul}
-                    </div>
-                    <div className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                      {stage.singkat}
-                    </div>
-                  </div>
-
-                  <div
-                    className={`text-xs font-semibold pt-2 border-t border-white/10 flex items-center justify-between ${
-                      done
-                        ? 'text-emerald-300'
-                        : isNext
-                        ? 'text-amber-300'
-                        : 'text-slate-400 group-hover:text-sky-300'
-                    }`}
-                  >
-                    <span>{isNext ? `Berikutnya · ${badgeTitle}` : `Lencana: ${badgeTitle}`}</span>
-                    <motion.span
-                      animate={isNext ? { x: [0, 4, 0] } : undefined}
-                      transition={isNext ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut' } : undefined}
-                      className="inline-flex"
-                    >
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                    </motion.span>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </AnimatePresence>
-        </motion.div>
+        {/* Interactive Animated Topographic Expedition Map */}
+        <ExpeditionMap
+          stages={LEARNING_STAGES}
+          completedStages={completedStages}
+          nextStage={nextStage}
+          dayFilter={dayFilter}
+          activeCharacter={activeCharacter}
+          studentDisplayName={studentDisplayName}
+          onNavigateStage={onNavigateStage}
+        />
       </section>
 
       {/* Interactive 4-Speaker Quick Launch Strip */}

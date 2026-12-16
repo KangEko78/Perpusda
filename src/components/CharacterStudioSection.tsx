@@ -514,15 +514,16 @@ export const CharacterStudioSection: React.FC<CharacterStudioSectionProps> = ({
           <div>
             <div className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
               {initialFocus === 'character_design'
-                ? 'Misi 03 · Racik Prompt Desain Karakter (Gemini Canvas)'
-                : 'Misi 02 · Racik Prompt Selfie to Superhero (Gemini Gambar)'}
+                ? 'Pos 3 · Bengkel Desain Karakter (Gemini Canvas)'
+                : 'Pos 2 · Gerbang Pantai Boom · Selfie to Superhero (Gemini Gambar)'}
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Studio Prompt: Selfie to Superhero &amp; Desain Karakter 3D
             </h2>
             <p className="text-sm sm:text-base text-slate-200 mt-1.5 max-w-3xl leading-relaxed">
-              Racik ide pahlawanmu, terima tantangan rahasia, dan lihat <strong>Poster Film Live</strong>-nya
-              berubah seketika sebelum kamu menyalin prompt ke <strong>Gemini Gambar &amp; Canvas</strong>!
+              Pilih peran pahlawanmu, lempar dadu ide, atau terima tantangan rahasia—lihat{' '}
+              <strong>Poster Film Live</strong> berubah seketika sebelum menyalin prompt ke{' '}
+              <strong>Gemini Gambar &amp; Canvas</strong>!
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs sm:text-sm text-emerald-300 font-medium">

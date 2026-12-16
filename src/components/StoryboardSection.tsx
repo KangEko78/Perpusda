@@ -1,8 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Copy, FileDown, Flame, RefreshCw, RotateCcw, Save, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Clapperboard, Copy, Dices, FileDown, Flame, RefreshCw, RotateCcw, Save, Sparkles, Zap } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { CharacterRecord, ParticipantRecord, StoryboardRecord, StoryboardScene } from '../types/studio.ts';
 import { ISLAMIC_HERO_PRESETS, PLOT_TWIST_CHALLENGES, RAMADHAN_DOA_PRESETS, type IslamicHeroPreset, type RamadhanDoaPreset } from '../data/curriculum.ts';
+
+const STORY_QUEST_DECK = {
+  latar: [
+    { label: 'Pantai Boom Senja', text: 'Pantai Boom Banyuwangi dengan cahaya lentera senja Ramadhan' },
+    { label: 'Masjid Agung Blambangan', text: 'Pelataran Masjid Agung Banyuwangi menjelang waktu berbuka' },
+    { label: 'Desa Wisata Osing', text: 'Kampung Adat Osing Kemiren yang asri dan penuh lentera hangat' },
+  ],
+  konflik: [
+    { label: 'Lomba Terhambat', text: 'lampu lentera jalanan padam mendadak menjelang acara berbagi takjil' },
+    { label: 'Pantai Penuh Plastik', text: 'ombak membawa tumpukan sampah plastik ke area penyu bertelur' },
+    { label: 'Kabar Keliru', text: 'teman-teman salah paham karena pesan singkat yang belum dicek kebenarannya' },
+  ],
+  pesan: [
+    { label: 'Berani & Amanah', text: 'berani bertanggung jawab, jujur, dan menjaga amanah bersama teman' },
+    { label: 'Gotong Royong', text: 'saling menolong dan berbagi kebaikan di bulan Ramadhan tanpa membeda-bedakan' },
+    { label: 'Cinta Alam & Ilmu', text: 'merawat ciptaan Allah dengan ilmu pengetahuan dan kreativitas' },
+  ],
+};
 
 interface StoryboardSectionProps {
   participant: ParticipantRecord | null;
@@ -414,6 +432,95 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
           )}
         </div>
 
+        {/* Quest Deck: Click-to-Build Story Cards */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#070B14]/80 border border-sky-400/25 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs sm:text-sm font-bold text-sky-300">
+              Kartu Bahan Cerita (Klik Kartu atau Acak untuk Merangkai Petualangan)
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const l = STORY_QUEST_DECK.latar[Math.floor(Math.random() * STORY_QUEST_DECK.latar.length)];
+                const k = STORY_QUEST_DECK.konflik[Math.floor(Math.random() * STORY_QUEST_DECK.konflik.length)];
+                const p = STORY_QUEST_DECK.pesan[Math.floor(Math.random() * STORY_QUEST_DECK.pesan.length)];
+                setLatarCerita(l.text);
+                setKonflikCerita(k.text);
+                setPesanMoral(p.text);
+                const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
+                const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
+                setEditableStoryboardPrompt(
+                  `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${l.text}. Konflik utama: ${k.text}. Pesan positif: ${p.text}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                );
+                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap dirangkai!`);
+              }}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-200 text-xs font-bold hover:bg-sky-500/25 cursor-pointer"
+            >
+              <Dices className="w-3.5 h-3.5" />
+              <span>Acak Kartu Cerita</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-slate-400">1. Kartu Dunia / Tempat</div>
+              <div className="flex flex-wrap gap-1.5">
+                {STORY_QUEST_DECK.latar.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setLatarCerita(item.text)}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      latarCerita === item.text
+                        ? 'bg-sky-400 border-sky-400 text-slate-950'
+                        : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-slate-400">2. Kartu Rintangan</div>
+              <div className="flex flex-wrap gap-1.5">
+                {STORY_QUEST_DECK.konflik.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setKonflikCerita(item.text)}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      konflikCerita === item.text
+                        ? 'bg-amber-400 border-amber-400 text-slate-950'
+                        : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-slate-400">3. Kartu Pesan Kebaikan</div>
+              <div className="flex flex-wrap gap-1.5">
+                {STORY_QUEST_DECK.pesan.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setPesanMoral(item.text)}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      pesanMoral === item.text
+                        ? 'bg-emerald-400 border-emerald-400 text-slate-950'
+                        : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
@@ -550,6 +657,63 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             </div>
           </div>
 
+          {/* 5-Panel Interactive Comic Strip Overview */}
+          <div className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <Clapperboard className="w-4 h-4 text-amber-400" />
+                <span>Strip Komik 5 Panel (Klik Panel untuk Mengedit Adegan)</span>
+              </div>
+              <span className="text-xs text-slate-400">
+                Tokoh: {character?.namaKarakter || 'Pahlawan Muda'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {draft.scenes.map((scene, idx) => {
+                const cA = character?.paletWarna?.[0] || '#0284C7';
+                const cB = character?.paletWarna?.[1] || '#F59E0B';
+                return (
+                  <button
+                    key={scene.sceneNumber}
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById(`scene-editor-${idx}`);
+                      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }}
+                    className="group flex flex-col justify-between gap-2.5 p-3.5 rounded-xl bg-[#070B14] border border-white/15 hover:border-amber-400/70 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="space-y-2 w-full">
+                      <div className="flex items-center justify-between gap-1 text-[11px] font-mono text-amber-300">
+                        <span>Panel 0{scene.sceneNumber}</span>
+                        <span className="truncate text-slate-400">{scene.stageLabel}</span>
+                      </div>
+
+                      {/* Stylized Cinema Frame Vignette */}
+                      <div
+                        className="h-20 rounded-lg border border-white/15 p-2 flex flex-col justify-between overflow-hidden"
+                        style={{
+                          background: `linear-gradient(135deg, ${cA}35, #0B1120 65%, ${cB}30)`,
+                        }}
+                      >
+                        <div className="text-[11px] font-bold text-white line-clamp-1 group-hover:text-amber-300 transition-colors">
+                          {scene.judulAdegan}
+                        </div>
+                        <div className="text-[11px] text-slate-200 line-clamp-2 leading-snug bg-[#070B14]/80 rounded-md px-2 py-1 border border-white/10">
+                          “{scene.dialog}”
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] text-sky-300 truncate w-full">
+                      Kamera: {scene.gerakanKamera}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="space-y-5">
             {draft.scenes.map((scene, idx) => {
               const stageHints: Record<number, string> = {
@@ -560,7 +724,11 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 5: 'Akhir cerita yang membahagiakan',
               };
               return (
-                <article key={scene.sceneNumber} className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-6 space-y-4">
+                <article
+                  id={`scene-editor-${idx}`}
+                  key={scene.sceneNumber}
+                  className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-6 space-y-4"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
                     <div>
                       <div className="text-sm sm:text-base font-bold text-amber-300 tabular-nums">
