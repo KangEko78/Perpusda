@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
-  Clapperboard,
   Compass,
   ShieldCheck,
   Sparkles,
@@ -181,34 +180,12 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.25 }}
-              className="flex flex-wrap items-center gap-3.5 pt-2"
+              className="pt-1 text-xs sm:text-sm font-medium text-amber-300 flex items-center gap-2"
             >
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onNavigateStage(nextStage.id)}
-                className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-slate-950 text-sm sm:text-base font-bold hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>
-                  {completedStages.length === 0
-                    ? 'Masuk Gerbang Basecamp (Misi 01)'
-                    : completedStages.length === LEARNING_STAGES.length
-                    ? 'Lihat Kembali Karya & Evaluasi'
-                    : `Lanjut Ekspedisi Pos ${nextStage.nomor}: ${nextStage.judul}`}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={onOpenMaterials}
-                className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/10 text-white border border-white/20 text-sm sm:text-base font-semibold hover:bg-white/15 backdrop-blur-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Clapperboard className="w-4 h-4 text-sky-300" />
-                <span>Buka Materi &amp; Lab Prompt</span>
-              </motion.button>
+              <Compass className="w-4 h-4 shrink-0" />
+              <span>
+                Pilih pos langsung pada Peta Kertas Petualangan di bawah untuk memulai perjalananmu
+              </span>
             </motion.div>
           </div>
 
