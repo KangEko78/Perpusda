@@ -413,19 +413,58 @@ async function hydrateFromAppsScript(forceRefresh = false): Promise<StudioDataba
   }
 }
 
-async function syncToAppsScriptWebhook(action: string, data: unknown): Promise<void> {
+interface WebhookSyncStatus {
+  configured: boolean;
+  ok: boolean;
+  result?: Record<string, unknown>;
+  error?: string;
+}
+
+async function syncToAppsScriptWebhook(action: string, data: unknown): Promise<WebhookSyncStatus> {
   const scriptUrl = getValidatedAppsScriptUrl();
-  if (!scriptUrl) return;
+  if (!scriptUrl) {
+    return { configured: false, ok: false };
+  }
   try {
-    await fetch(scriptUrl, {
+    const res = await fetch(scriptUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       redirect: 'follow',
       body: JSON.stringify({ action, data }),
       signal: AbortSignal.timeout(8000),
     });
+    const text = await res.text().catch(() => '');
+    let parsed: Record<string, unknown> | undefined;
+    try {
+      parsed = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
+    } catch {
+      parsed = undefined;
+    }
+    if (!res.ok) {
+      return {
+        configured: true,
+        ok: false,
+        result: parsed,
+        error: `Apps Script HTTP ${res.status}`,
+      };
+    }
+    if (parsed && parsed.ok === false) {
+      return {
+        configured: true,
+        ok: false,
+        result: parsed,
+        error: typeof parsed.error === 'string' ? parsed.error : 'Apps Script mengembalikan gagal.',
+      };
+    }
+    return {
+      configured: true,
+      ok: true,
+      result: parsed,
+    };
   } catch (err) {
-    console.warn('Optional Apps Script sync skipped:', err instanceof Error ? err.message : 'error');
+    const msg = err instanceof Error ? err.message : 'error';
+    console.warn('Optional Apps Script sync skipped:', msg);
+    return { configured: true, ok: false, error: msg };
   }
 }
 
@@ -1227,13 +1266,14 @@ export function createStudioApp() {
     };
 
     saveDb(updatedDb);
-    await syncToAppsScriptWebhook('deleteParticipant', { participantId: rawId });
+    const webhookSync = await syncToAppsScriptWebhook('deleteParticipant', { participantId: rawId });
 
     res.json({
       ok: true,
       deletedParticipantId: rawId,
       db: updatedDb,
-      webhookConfigured: Boolean(getValidatedAppsScriptUrl()),
+      webhookConfigured: webhookSync.configured,
+      webhookSync,
     });
   });
 

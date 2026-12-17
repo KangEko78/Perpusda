@@ -29,13 +29,6 @@ import type {
 } from '../types/studio.ts';
 import { CODE_GS_TEMPLATE, SETUP_GUIDES, STANDALONE_INDEX_HTML } from '../data/gasTemplates.ts';
 import { SPEAKER_MODULES } from '../data/curriculum.ts';
-import {
-  DEFAULT_GOOGLE_SHEET_ID,
-  deleteParticipantFromSheet,
-  extractSpreadsheetId,
-  getCachedSheetsAccessToken,
-  signInWithGoogleForSheets,
-} from '../lib/googleSheets.ts';
 import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel.tsx';
 
 interface FacilitatorDashboardProps {
@@ -103,8 +96,6 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
   const [masteryFilter, setMasteryFilter] = useState<'all' | MasteryLevel>('all');
   const [showFullRoster, setShowFullRoster] = useState(false);
 
-  const [sheetIdInput, setSheetIdInput] = useState<string>(DEFAULT_GOOGLE_SHEET_ID);
-  const [sheetsToken, setSheetsToken] = useState<string | null>(() => getCachedSheetsAccessToken());
   const [deleteTarget, setDeleteTarget] = useState<FacilitatorRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteFeedback, setDeleteFeedback] = useState<{
@@ -232,24 +223,16 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
     URL.revokeObjectURL(url);
   };
 
-  const handleConfirmDeleteParticipant = async (connectGoogleFirst: boolean) => {
+  const handleConfirmDeleteParticipant = async () => {
     if (!deleteTarget) return;
     const { participant, diag } = deleteTarget;
     const targetId = participant.participantId;
     const displayName = diag?.namaSiswa || participant.nama;
-    const cleanSheetId = extractSpreadsheetId(sheetIdInput) || DEFAULT_GOOGLE_SHEET_ID;
 
     setDeletingId(targetId);
     setDeleteFeedback(null);
 
     try {
-      let activeToken = sheetsToken || getCachedSheetsAccessToken();
-      if (connectGoogleFirst && !activeToken) {
-        const authResult = await signInWithGoogleForSheets();
-        activeToken = authResult.accessToken;
-        setSheetsToken(activeToken);
-      }
-
       const res = await fetch(`/api/participants/${encodeURIComponent(targetId)}`, {
         method: 'DELETE',
       });
@@ -258,42 +241,35 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
         throw new Error(json.error || 'Gagal menghapus data peserta dari studio.');
       }
 
-      let sheetSummaryNote = '';
-      if (activeToken) {
-        try {
-          const sheetResult = await deleteParticipantFromSheet(cleanSheetId, targetId, activeToken);
-          sheetSummaryNote =
-            sheetResult.deletedRowsCount > 0
-              ? ` ${sheetResult.deletedRowsCount} baris di Google Sheets "${sheetResult.title}" (${sheetResult.touchedTabs.join(', ')}) ikut terhapus.`
-              : ` Tidak ditemukan baris ${targetId} yang tersisa di Google Sheets "${sheetResult.title}".`;
-        } catch (sheetErr) {
-          if (sheetErr instanceof Error && sheetErr.message.includes('Sign in with Google')) {
-            setSheetsToken(null);
-          }
-          const reason =
-            sheetErr instanceof Error ? sheetErr.message : 'Gagal menghapus baris di Google Sheets.';
-          sheetSummaryNote = ` Data studio sudah terhapus, namun pembersihan Google Sheets gagal: ${reason}`;
-          setDeleteTarget(null);
-          onRefresh();
-          setDeleteFeedback({
-            type: 'error',
-            text: `Data ${displayName} (${targetId}) dihapus dari studio.${sheetSummaryNote}`,
-          });
-          return;
-        }
-      } else if (json.webhookConfigured) {
-        sheetSummaryNote = ' Permintaan hapus juga telah dikirim ke webhook Google Apps Script.';
-      } else {
-        sheetSummaryNote =
-          ' Hubungkan akun Google pada panel Sinkronisasi Sheets di atas agar baris di Google Sheets ikut terhapus.';
-      }
+      const webhookSync = json.webhookSync as
+        | { configured?: boolean; ok?: boolean; result?: { deletedCount?: number }; error?: string }
+        | undefined;
 
       setDeleteTarget(null);
       onRefresh();
-      setDeleteFeedback({
-        type: 'success',
-        text: `Data ${displayName} (${targetId}) berhasil dihapus dari studio.${sheetSummaryNote}`,
-      });
+
+      if (webhookSync?.configured) {
+        if (webhookSync.ok) {
+          const deletedCount = Number(webhookSync.result?.deletedCount ?? 0);
+          setDeleteFeedback({
+            type: 'success',
+            text:
+              deletedCount > 0
+                ? `Data ${displayName} (${targetId}) berhasil dihapus dari studio dan ${deletedCount} baris di Google Sheets melalui Apps Script.`
+                : `Data ${displayName} (${targetId}) dihapus dari studio dan permintaan hapus telah diproses oleh Apps Script.`,
+          });
+        } else {
+          setDeleteFeedback({
+            type: 'error',
+            text: `Data ${displayName} (${targetId}) sudah dihapus dari studio, namun Apps Script gagal menghapus baris di Sheet (${webhookSync.error || 'periksa deployment Code.gs terbaru pada tab Code.gs & Panduan Sheets'}).`,
+          });
+        }
+      } else {
+        setDeleteFeedback({
+          type: 'success',
+          text: `Data ${displayName} (${targetId}) berhasil dihapus dari database studio.`,
+        });
+      }
     } catch (err) {
       setDeleteTarget(null);
       setDeleteFeedback({
@@ -391,13 +367,7 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
           className="space-y-8"
         >
           {/* Live Google Sheets Integration */}
-          <GoogleSheetsSyncPanel
-            db={db}
-            onRefresh={onRefresh}
-            sheetId={sheetIdInput}
-            onSheetIdChange={setSheetIdInput}
-            onTokenChange={setSheetsToken}
-          />
+          <GoogleSheetsSyncPanel db={db} onRefresh={onRefresh} />
 
           {/* KPI Metrics */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -1041,24 +1011,14 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
               </div>
             </div>
 
-            {sheetsToken || getCachedSheetsAccessToken() ? (
-              <div className="flex items-start gap-2.5 text-xs text-emerald-200 bg-emerald-500/10 border border-emerald-400/25 rounded-2xl p-3.5">
-                <FileSpreadsheet className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
-                <span>
-                  Akun Google Sheets terhubung. Baris peserta pada tab terkait di spreadsheet target
-                  akan langsung ikut dihapus.
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-start gap-2.5 text-xs text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-2xl p-3.5">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
-                <span>
-                  Akun Google pada panel Sheets belum masuk. Pilih{' '}
-                  <strong className="text-white">Hubungkan Google &amp; Hapus</strong> agar baris di
-                  Google Sheets ikut terhapus langsung.
-                </span>
-              </div>
-            )}
+            <div className="flex items-start gap-2.5 text-xs text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-2xl p-3.5">
+              <FileSpreadsheet className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+              <span>
+                Data peserta akan dihapus dari aplikasi dan otomatis diteruskan ke{' '}
+                <strong className="text-white">Google Apps Script</strong> agar baris terkait di
+                Google Sheets ikut terhapus.
+              </span>
+            </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
               <button
@@ -1070,41 +1030,17 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
                 Batal
               </button>
 
-              {sheetsToken || getCachedSheetsAccessToken() ? (
-                <button
-                  type="button"
-                  onClick={() => handleConfirmDeleteParticipant(false)}
-                  disabled={deletingId !== null}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 disabled:opacity-60 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>
-                    {deletingId ? 'Menghapus...' : 'Ya, Hapus dari Studio & Sheet'}
-                  </span>
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmDeleteParticipant(false)}
-                    disabled={deletingId !== null}
-                    className="px-4 py-2.5 rounded-xl border border-rose-400/35 bg-rose-500/15 text-rose-200 text-xs sm:text-sm font-semibold hover:bg-rose-500/25 disabled:opacity-60 cursor-pointer"
-                  >
-                    {deletingId ? 'Menghapus...' : 'Hapus Studio Saja'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmDeleteParticipant(true)}
-                    disabled={deletingId !== null}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 disabled:opacity-60 cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>
-                      {deletingId ? 'Memproses...' : 'Hubungkan Google & Hapus'}
-                    </span>
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                onClick={handleConfirmDeleteParticipant}
+                disabled={deletingId !== null}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 disabled:opacity-60 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>
+                  {deletingId ? 'Menghapus...' : 'Ya, Hapus dari Aplikasi & Sheet'}
+                </span>
+              </button>
             </div>
           </div>
         </div>

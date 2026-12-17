@@ -363,6 +363,16 @@ function getFacilitatorDashboard() {
   };
 }
 
+function findParticipantColIndex_(headers, fallbackIndex) {
+  for (var c = 0; c < headers.length; c++) {
+    var h = String(headers[c] || '').trim().toLowerCase();
+    if (h === 'participantid' || h === 'id peserta' || h === 'id_peserta' || h === 'kode peserta') {
+      return c;
+    }
+  }
+  return fallbackIndex;
+}
+
 function deleteParticipantData(data) {
   ensureSheetsSetup();
   const participantId = data && data.participantId ? String(data.participantId).trim() : '';
@@ -379,17 +389,25 @@ function deleteParticipantData(data) {
     { name: 'EVALUASI_AKHIR', keyCol: 0 }
   ];
   var deletedCount = 0;
+  var checkedNames = {};
   targets.forEach(function (t) {
+    checkedNames[t.name] = true;
     var sheet = ss.getSheetByName(t.name);
     if (sheet) {
       deletedCount += deleteRowsByKey_(sheet, t.keyCol, participantId);
     }
   });
+  var allSheets = ss.getSheets();
+  if (allSheets.length > 0 && !checkedNames[allSheets[0].getName()]) {
+    deletedCount += deleteRowsByKey_(allSheets[0], 0, participantId);
+  }
   return { ok: true, deletedParticipantId: participantId, deletedCount: deletedCount };
 }
 
-function deleteRowsByKey_(sheet, keyColIndex, keyValue) {
+function deleteRowsByKey_(sheet, fallbackColIndex, keyValue) {
   const data = sheet.getDataRange().getValues();
+  if (data.length <= 1) return 0;
+  const keyColIndex = findParticipantColIndex_(data[0], fallbackColIndex);
   var removed = 0;
   for (var i = data.length - 1; i >= 1; i--) {
     if (String(data[i][keyColIndex]).trim() === String(keyValue).trim()) {

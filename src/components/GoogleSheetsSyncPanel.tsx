@@ -28,45 +28,25 @@ import {
 interface GoogleSheetsSyncPanelProps {
   db: StudioDatabase;
   onRefresh: () => void;
-  sheetId?: string;
-  onSheetIdChange?: (nextId: string) => void;
-  onTokenChange?: (token: string | null) => void;
 }
 
-export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
-  db,
-  onRefresh,
-  sheetId,
-  onSheetIdChange,
-  onTokenChange,
-}) => {
+export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db, onRefresh }) => {
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(() => getCachedSheetsAccessToken());
-  const [internalSheetId, setInternalSheetId] = useState<string>(DEFAULT_GOOGLE_SHEET_ID);
-  const sheetIdInput = sheetId !== undefined ? sheetId : internalSheetId;
-  const setSheetIdInput = (nextVal: string) => {
-    if (onSheetIdChange) onSheetIdChange(nextVal);
-    else setInternalSheetId(nextVal);
-  };
+  const [sheetIdInput, setSheetIdInput] = useState<string>(DEFAULT_GOOGLE_SHEET_ID);
   const [overview, setOverview] = useState<SpreadsheetOverview | null>(null);
   const [busyAction, setBusyAction] = useState<'auth' | 'load' | 'prepare_sync' | 'sync' | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmSyncOpen, setConfirmSyncOpen] = useState(false);
 
-  const syncTokenState = (nextToken: string | null) => {
-    setAccessToken(nextToken);
-    onTokenChange?.(nextToken);
-  };
-
   useEffect(() => {
     const unsub = subscribeGoogleAuth((nextUser) => {
       setUser(nextUser);
       if (!nextUser) {
-        syncTokenState(null);
+        setAccessToken(null);
       }
     });
     return unsub;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const cleanSheetId = extractSpreadsheetId(sheetIdInput) || DEFAULT_GOOGLE_SHEET_ID;
@@ -74,13 +54,10 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
 
   const ensureToken = async (): Promise<string> => {
     const existing = accessToken || getCachedSheetsAccessToken();
-    if (existing) {
-      if (!accessToken) syncTokenState(existing);
-      return existing;
-    }
+    if (existing) return existing;
     const { user: signedUser, accessToken: freshToken } = await signInWithGoogleForSheets();
     setUser(signedUser);
-    syncTokenState(freshToken);
+    setAccessToken(freshToken);
     return freshToken;
   };
 
@@ -90,7 +67,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
     try {
       const { user: signedUser, accessToken: freshToken } = await signInWithGoogleForSheets();
       setUser(signedUser);
-      syncTokenState(freshToken);
+      setAccessToken(freshToken);
 
       try {
         const meta = await getSpreadsheetOverview(cleanSheetId, freshToken);
@@ -117,7 +94,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
 
   const handleSignOut = async () => {
     await signOutGoogleSheets();
-    syncTokenState(null);
+    setAccessToken(null);
     setOverview(null);
     setFeedback(null);
   };
@@ -167,7 +144,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
       });
     } catch (err) {
       if (err instanceof Error && err.message.includes('Sign in with Google')) {
-        syncTokenState(null);
+        setAccessToken(null);
       }
       setFeedback({
         type: 'error',
@@ -188,7 +165,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
       setConfirmSyncOpen(true);
     } catch (err) {
       if (err instanceof Error && err.message.includes('Sign in with Google')) {
-        syncTokenState(null);
+        setAccessToken(null);
       }
       setFeedback({
         type: 'error',
@@ -223,7 +200,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({
       });
     } catch (err) {
       if (err instanceof Error && err.message.includes('Sign in with Google')) {
-        syncTokenState(null);
+        setAccessToken(null);
       }
       setConfirmSyncOpen(false);
       setFeedback({
