@@ -110,6 +110,9 @@ function doPost(e) {
     case 'saveEvaluation':
       result = saveEvaluation(payload.data);
       break;
+    case 'deleteParticipant':
+      result = deleteParticipantData(payload.data);
+      break;
     default:
       result = { ok: false, error: 'Action tidak dikenal: ' + action };
   }
@@ -358,6 +361,43 @@ function getFacilitatorDashboard() {
     progres: readSheetObjects_(ss.getSheetByName('PROGRES_BELAJAR')),
     evaluasi: readSheetObjects_(ss.getSheetByName('EVALUASI_AKHIR'))
   };
+}
+
+function deleteParticipantData(data) {
+  ensureSheetsSetup();
+  const participantId = data && data.participantId ? String(data.participantId).trim() : '';
+  if (!participantId) {
+    return { ok: false, error: 'participantId wajib diisi.' };
+  }
+  const ss = getSpreadsheet_();
+  const targets = [
+    { name: 'PESERTA', keyCol: 0 },
+    { name: 'DIAGNOSIS_AWAL', keyCol: 0 },
+    { name: 'KARAKTER_AI', keyCol: 1 },
+    { name: 'STORYBOARD', keyCol: 1 },
+    { name: 'PROGRES_BELAJAR', keyCol: 0 },
+    { name: 'EVALUASI_AKHIR', keyCol: 0 }
+  ];
+  var deletedCount = 0;
+  targets.forEach(function (t) {
+    var sheet = ss.getSheetByName(t.name);
+    if (sheet) {
+      deletedCount += deleteRowsByKey_(sheet, t.keyCol, participantId);
+    }
+  });
+  return { ok: true, deletedParticipantId: participantId, deletedCount: deletedCount };
+}
+
+function deleteRowsByKey_(sheet, keyColIndex, keyValue) {
+  const data = sheet.getDataRange().getValues();
+  var removed = 0;
+  for (var i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][keyColIndex]).trim() === String(keyValue).trim()) {
+      sheet.deleteRow(i + 1);
+      removed += 1;
+    }
+  }
+  return removed;
 }
 
 function upsertRowByKey_(sheet, keyColIndex, keyValue, rowValues) {

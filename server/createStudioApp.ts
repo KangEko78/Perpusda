@@ -96,10 +96,9 @@ function ensureDbFile(): StudioDatabase {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<StudioDatabase>;
-    const existingPeserta =
-      Array.isArray(parsed.PESERTA) && parsed.PESERTA.length > 0
-        ? parsed.PESERTA
-        : buildInitialParticipants();
+    const existingPeserta = Array.isArray(parsed.PESERTA)
+      ? parsed.PESERTA
+      : buildInitialParticipants();
     return {
       PESERTA: existingPeserta,
       DIAGNOSIS_AWAL: Array.isArray(parsed.DIAGNOSIS_AWAL) ? parsed.DIAGNOSIS_AWAL : [],
@@ -1194,6 +1193,48 @@ export function createStudioApp() {
     saveDb(db);
     await syncToAppsScriptWebhook('saveEvaluation', record);
     res.json({ ok: true, evaluation: record });
+  });
+
+  // 9. Delete Participant Data Across All 6 Tables (Facilitator Action)
+  app.delete('/api/participants/:participantId', async (req, res) => {
+    const rawId = sanitizeText(req.params?.participantId, 24);
+    if (!rawId || !/^[A-Za-z0-9_-]{1,24}$/.test(rawId)) {
+      res.status(400).json({ ok: false, error: 'ID peserta tidak valid.' });
+      return;
+    }
+
+    const db = ensureDbFile();
+    const existsInDb =
+      db.PESERTA.some((p) => p.participantId === rawId) ||
+      db.DIAGNOSIS_AWAL.some((d) => d.participantId === rawId) ||
+      db.KARAKTER_AI.some((c) => c.participantId === rawId) ||
+      db.STORYBOARD.some((s) => s.participantId === rawId) ||
+      db.PROGRES_BELAJAR.some((pr) => pr.participantId === rawId) ||
+      db.EVALUASI_AKHIR.some((e) => e.participantId === rawId);
+
+    if (!existsInDb) {
+      res.status(404).json({ ok: false, error: 'Data peserta tidak ditemukan.' });
+      return;
+    }
+
+    const updatedDb: StudioDatabase = {
+      PESERTA: db.PESERTA.filter((p) => p.participantId !== rawId),
+      DIAGNOSIS_AWAL: db.DIAGNOSIS_AWAL.filter((d) => d.participantId !== rawId),
+      KARAKTER_AI: db.KARAKTER_AI.filter((c) => c.participantId !== rawId),
+      STORYBOARD: db.STORYBOARD.filter((s) => s.participantId !== rawId),
+      PROGRES_BELAJAR: db.PROGRES_BELAJAR.filter((pr) => pr.participantId !== rawId),
+      EVALUASI_AKHIR: db.EVALUASI_AKHIR.filter((e) => e.participantId !== rawId),
+    };
+
+    saveDb(updatedDb);
+    await syncToAppsScriptWebhook('deleteParticipant', { participantId: rawId });
+
+    res.json({
+      ok: true,
+      deletedParticipantId: rawId,
+      db: updatedDb,
+      webhookConfigured: Boolean(getValidatedAppsScriptUrl()),
+    });
   });
 
   return app;

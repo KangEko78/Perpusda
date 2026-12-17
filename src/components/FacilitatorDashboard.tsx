@@ -2,24 +2,40 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
+  AlertTriangle,
   Award,
   BarChart3,
   Check,
+  CheckCircle2,
   Code2,
   Compass,
   Copy,
   Download,
   FileCode2,
+  FileSpreadsheet,
   Rocket,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react';
 import type {
+  CharacterRecord,
   DiagnosisRecord,
   FinalEvaluationRecord,
+  LearningProgressRecord,
+  ParticipantRecord,
+  StoryboardRecord,
   StudioDatabase,
 } from '../types/studio.ts';
 import { CODE_GS_TEMPLATE, SETUP_GUIDES, STANDALONE_INDEX_HTML } from '../data/gasTemplates.ts';
 import { SPEAKER_MODULES } from '../data/curriculum.ts';
+import {
+  DEFAULT_GOOGLE_SHEET_ID,
+  deleteParticipantFromSheet,
+  extractSpreadsheetId,
+  getCachedSheetsAccessToken,
+  signInWithGoogleForSheets,
+} from '../lib/googleSheets.ts';
 import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel.tsx';
 
 interface FacilitatorDashboardProps {
@@ -70,13 +86,33 @@ function getMasteryInfo(
   };
 }
 
+interface FacilitatorRow {
+  participant: ParticipantRecord;
+  diag?: DiagnosisRecord;
+  char?: CharacterRecord;
+  story?: StoryboardRecord;
+  prog?: LearningProgressRecord;
+  evalRec?: FinalEvaluationRecord;
+  mastery: ReturnType<typeof getMasteryInfo> | null;
+}
+
 export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, onRefresh }) => {
   const [subTab, setSubTab] = useState<'analytics' | 'gas_kit'>('analytics');
   const [copiedId, setCopiedId] = useState<string>('');
   const [focusedCategory, setFocusedCategory] = useState<string | null>(null);
   const [masteryFilter, setMasteryFilter] = useState<'all' | MasteryLevel>('all');
+  const [showFullRoster, setShowFullRoster] = useState(false);
 
-  const activeRows = db.PESERTA.map((p) => {
+  const [sheetIdInput, setSheetIdInput] = useState<string>(DEFAULT_GOOGLE_SHEET_ID);
+  const [sheetsToken, setSheetsToken] = useState<string | null>(() => getCachedSheetsAccessToken());
+  const [deleteTarget, setDeleteTarget] = useState<FacilitatorRow | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteFeedback, setDeleteFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const allRosterRows: FacilitatorRow[] = db.PESERTA.map((p) => {
     const diag = db.DIAGNOSIS_AWAL.find((d) => d.participantId === p.participantId);
     const char = db.KARAKTER_AI.find((c) => c.participantId === p.participantId);
     const story = db.STORYBOARD.find((s) => s.participantId === p.participantId);
@@ -91,12 +127,15 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
       evalRec,
       mastery: diag || evalRec ? getMasteryInfo(diag, evalRec) : null,
     };
-  }).filter((row) => Boolean(row.diag || row.evalRec));
+  });
+
+  const activeRows = allRosterRows.filter((row) => Boolean(row.diag || row.evalRec));
+  const baseRows = showFullRoster ? allRosterRows : activeRows;
 
   const filteredRows =
     masteryFilter === 'all'
-      ? activeRows
-      : activeRows.filter((row) => row.mastery?.label === masteryFilter);
+      ? baseRows
+      : baseRows.filter((row) => row.mastery?.label === masteryFilter);
 
   const totalPeserta = db.PESERTA.length;
   const totalDiagnosis = db.DIAGNOSIS_AWAL.length;
@@ -193,6 +232,79 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
     URL.revokeObjectURL(url);
   };
 
+  const handleConfirmDeleteParticipant = async (connectGoogleFirst: boolean) => {
+    if (!deleteTarget) return;
+    const { participant, diag } = deleteTarget;
+    const targetId = participant.participantId;
+    const displayName = diag?.namaSiswa || participant.nama;
+    const cleanSheetId = extractSpreadsheetId(sheetIdInput) || DEFAULT_GOOGLE_SHEET_ID;
+
+    setDeletingId(targetId);
+    setDeleteFeedback(null);
+
+    try {
+      let activeToken = sheetsToken || getCachedSheetsAccessToken();
+      if (connectGoogleFirst && !activeToken) {
+        const authResult = await signInWithGoogleForSheets();
+        activeToken = authResult.accessToken;
+        setSheetsToken(activeToken);
+      }
+
+      const res = await fetch(`/api/participants/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Gagal menghapus data peserta dari studio.');
+      }
+
+      let sheetSummaryNote = '';
+      if (activeToken) {
+        try {
+          const sheetResult = await deleteParticipantFromSheet(cleanSheetId, targetId, activeToken);
+          sheetSummaryNote =
+            sheetResult.deletedRowsCount > 0
+              ? ` ${sheetResult.deletedRowsCount} baris di Google Sheets "${sheetResult.title}" (${sheetResult.touchedTabs.join(', ')}) ikut terhapus.`
+              : ` Tidak ditemukan baris ${targetId} yang tersisa di Google Sheets "${sheetResult.title}".`;
+        } catch (sheetErr) {
+          if (sheetErr instanceof Error && sheetErr.message.includes('Sign in with Google')) {
+            setSheetsToken(null);
+          }
+          const reason =
+            sheetErr instanceof Error ? sheetErr.message : 'Gagal menghapus baris di Google Sheets.';
+          sheetSummaryNote = ` Data studio sudah terhapus, namun pembersihan Google Sheets gagal: ${reason}`;
+          setDeleteTarget(null);
+          onRefresh();
+          setDeleteFeedback({
+            type: 'error',
+            text: `Data ${displayName} (${targetId}) dihapus dari studio.${sheetSummaryNote}`,
+          });
+          return;
+        }
+      } else if (json.webhookConfigured) {
+        sheetSummaryNote = ' Permintaan hapus juga telah dikirim ke webhook Google Apps Script.';
+      } else {
+        sheetSummaryNote =
+          ' Hubungkan akun Google pada panel Sinkronisasi Sheets di atas agar baris di Google Sheets ikut terhapus.';
+      }
+
+      setDeleteTarget(null);
+      onRefresh();
+      setDeleteFeedback({
+        type: 'success',
+        text: `Data ${displayName} (${targetId}) berhasil dihapus dari studio.${sheetSummaryNote}`,
+      });
+    } catch (err) {
+      setDeleteTarget(null);
+      setDeleteFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Terjadi kesalahan saat menghapus data peserta.',
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Header & Switcher */}
@@ -279,7 +391,13 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
           className="space-y-8"
         >
           {/* Live Google Sheets Integration */}
-          <GoogleSheetsSyncPanel db={db} onRefresh={onRefresh} />
+          <GoogleSheetsSyncPanel
+            db={db}
+            onRefresh={onRefresh}
+            sheetId={sheetIdInput}
+            onSheetIdChange={setSheetIdInput}
+            onTokenChange={setSheetsToken}
+          />
 
           {/* KPI Metrics */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -451,7 +569,7 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
                                 <div className="text-2xl font-bold text-white tabular-nums leading-none">
                                   {totalDiagnosis}
                                 </div>
-                                <div className="text-[11px] font-medium text-slate-300">
+                                <div className="text-xs font-medium text-slate-300">
                                   {totalDiagnosis === 0 ? 'Belum Pretest' : 'Siswa Terdata'}
                                 </div>
                               </motion.div>
@@ -506,7 +624,7 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
                                   className={`h-full w-full origin-left rounded-full ${tier.barClass}`}
                                 />
                               </div>
-                              <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                              <span className="text-xs font-mono text-slate-400 shrink-0">
                                 {tier.range}
                               </span>
                             </div>
@@ -550,38 +668,84 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
             </div>
           </div>
 
-          {/* Participant Progress Table (Active Diagnosis / Posttest Students Only) */}
+          {/* Participant Progress Table */}
           <div className="bg-[#0F172A]/90 border border-white/10 rounded-3xl overflow-hidden">
             <div className="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-white">Rekap Data 6 Tabel Peserta</h3>
                 <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                  Menampilkan {filteredRows.length} dari {activeRows.length} siswa yang sudah
-                  mengerjakan Diagnosis Awal / Posttest
+                  {showFullRoster
+                    ? `Menampilkan ${filteredRows.length} dari ${allRosterRows.length} seluruh peserta terdaftar`
+                    : `Menampilkan ${filteredRows.length} dari ${activeRows.length} siswa yang sudah mengerjakan Diagnosis Awal / Posttest`}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 p-1 bg-[#070B14] border border-white/10 rounded-xl">
-                {(['all', 'Sudah Expert', 'Medium', 'Belum Paham'] as const).map((level) => {
-                  const active = masteryFilter === level;
-                  const label = level === 'all' ? 'Semua' : level;
-                  return (
-                    <button
-                      key={level}
-                      type="button"
-                      onClick={() => setMasteryFilter(level)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'text-slate-300 hover:text-white hover:bg-white/5'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowFullRoster((prev) => !prev)}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    showFullRoster
+                      ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
+                      : 'border-white/15 bg-[#070B14] text-slate-300 hover:text-white hover:border-white/25'
+                  }`}
+                >
+                  {showFullRoster
+                    ? `Hanya Siswa Aktif (${activeRows.length})`
+                    : `Semua Roster (${allRosterRows.length})`}
+                </button>
+
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-[#070B14] border border-white/10 rounded-xl">
+                  {(['all', 'Sudah Expert', 'Medium', 'Belum Paham'] as const).map((level) => {
+                    const active = masteryFilter === level;
+                    const label = level === 'all' ? 'Semua' : level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => setMasteryFilter(level)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white hover:bg-white/5'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
+
+            {deleteFeedback && (
+              <div
+                role="status"
+                className={`mx-6 mt-4 px-4 py-3 rounded-2xl border text-xs sm:text-sm flex items-start justify-between gap-3 ${
+                  deleteFeedback.type === 'success'
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                    : 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {deleteFeedback.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span>{deleteFeedback.text}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup pemberitahuan"
+                  onClick={() => setDeleteFeedback(null)}
+                  className="p-1 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead className="bg-[#070B14] text-slate-300 border-b border-white/10">
@@ -595,21 +759,24 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
                     <th className="py-3 px-4 font-semibold">Video</th>
                     <th className="py-3 px-4 font-semibold">Posttest</th>
                     <th className="py-3 px-4 font-semibold">Status Pemahaman</th>
+                    <th className="py-3 px-4 font-semibold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
                   {filteredRows.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 px-4 text-center text-sm text-slate-300">
-                        {activeRows.length === 0
+                      <td colSpan={10} className="py-10 px-4 text-center text-sm text-slate-300">
+                        {baseRows.length === 0
                           ? 'Belum ada siswa yang mengerjakan Diagnosis Awal atau Posttest. Data rekap otomatis tampil setelah peserta mengisi data dan mengirim jawaban.'
                           : `Belum ada peserta dengan label "${masteryFilter}".`}
                       </td>
                     </tr>
                   ) : (
-                    filteredRows.map(({ participant: p, diag, char, story, prog, evalRec, mastery }, idx) => {
+                    filteredRows.map((row, idx) => {
+                      const { participant: p, diag, char, story, prog, evalRec, mastery } = row;
                       const displayName = diag?.namaSiswa || p.nama;
                       const displaySchool = diag?.asalSekolah || p.sekolah;
+                      const isDeletingThis = deletingId === p.participantId;
                       return (
                         <motion.tr
                           key={p.participantId}
@@ -650,7 +817,7 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
                               : 'Belum'}
                           </td>
                           <td className="py-3 px-4">
-                            {mastery && (
+                            {mastery ? (
                               <div className="space-y-1">
                                 <span
                                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap ${mastery.badgeClass}`}
@@ -664,11 +831,25 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
                                   )}
                                   <span>{mastery.label}</span>
                                 </span>
-                                <div className="text-[11px] text-slate-400 tabular-nums">
+                                <div className="text-xs text-slate-400 tabular-nums">
                                   {mastery.sourceLabel}
                                 </div>
                               </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">Belum Pretest</span>
                             )}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(row)}
+                              disabled={isDeletingThis}
+                              aria-label={`Hapus data ${displayName}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-400/30 bg-rose-500/10 text-rose-300 text-xs font-semibold hover:bg-rose-500/20 hover:border-rose-400/50 disabled:opacity-50 cursor-pointer transition-colors whitespace-nowrap"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>{isDeletingThis ? 'Menghapus...' : 'Hapus'}</span>
+                            </button>
                           </td>
                         </motion.tr>
                       );
@@ -790,6 +971,144 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
         </motion.div>
       )}
       </AnimatePresence>
+
+      {/* Delete Participant Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-participant-title"
+        >
+          <div className="w-full max-w-lg bg-[#0F172A] border border-rose-400/30 rounded-3xl p-6 space-y-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center shrink-0 text-rose-300">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 id="confirm-delete-participant-title" className="text-lg font-bold text-white">
+                    Hapus Data Peserta &amp; Google Sheets?
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                    Tindakan ini menghapus data peserta secara permanen dari seluruh 6 tabel studio.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup dialog hapus"
+                disabled={deletingId !== null}
+                onClick={() => setDeleteTarget(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-[#070B14] border border-white/10 rounded-2xl p-4 space-y-2 text-xs sm:text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">ID Peserta</span>
+                <span className="font-mono font-bold text-amber-300">
+                  {deleteTarget.participant.participantId}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">Nama Siswa</span>
+                <span className="font-semibold text-white text-right">
+                  {deleteTarget.diag?.namaSiswa || deleteTarget.participant.nama}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">Asal Sekolah</span>
+                <span className="text-slate-200 text-right">
+                  {deleteTarget.diag?.asalSekolah || deleteTarget.participant.sekolah}
+                </span>
+              </div>
+              <div className="pt-2 border-t border-white/10 text-xs text-slate-300 flex flex-wrap gap-2">
+                <span>Data terkait:</span>
+                <span className="font-semibold text-sky-300">
+                  {[
+                    deleteTarget.diag ? 'Diagnosis' : null,
+                    deleteTarget.char ? 'Karakter AI' : null,
+                    deleteTarget.story ? 'Storyboard' : null,
+                    deleteTarget.prog ? 'Progres' : null,
+                    deleteTarget.evalRec ? 'Evaluasi' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || 'Profil Roster'}
+                </span>
+              </div>
+            </div>
+
+            {sheetsToken || getCachedSheetsAccessToken() ? (
+              <div className="flex items-start gap-2.5 text-xs text-emerald-200 bg-emerald-500/10 border border-emerald-400/25 rounded-2xl p-3.5">
+                <FileSpreadsheet className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
+                <span>
+                  Akun Google Sheets terhubung. Baris peserta pada tab terkait di spreadsheet target
+                  akan langsung ikut dihapus.
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2.5 text-xs text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-2xl p-3.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+                <span>
+                  Akun Google pada panel Sheets belum masuk. Pilih{' '}
+                  <strong className="text-white">Hubungkan Google &amp; Hapus</strong> agar baris di
+                  Google Sheets ikut terhapus langsung.
+                </span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingId !== null}
+                className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-white/10 cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+
+              {sheetsToken || getCachedSheetsAccessToken() ? (
+                <button
+                  type="button"
+                  onClick={() => handleConfirmDeleteParticipant(false)}
+                  disabled={deletingId !== null}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>
+                    {deletingId ? 'Menghapus...' : 'Ya, Hapus dari Studio & Sheet'}
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmDeleteParticipant(false)}
+                    disabled={deletingId !== null}
+                    className="px-4 py-2.5 rounded-xl border border-rose-400/35 bg-rose-500/15 text-rose-200 text-xs sm:text-sm font-semibold hover:bg-rose-500/25 disabled:opacity-60 cursor-pointer"
+                  >
+                    {deletingId ? 'Menghapus...' : 'Hapus Studio Saja'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmDeleteParticipant(true)}
+                    disabled={deletingId !== null}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>
+                      {deletingId ? 'Memproses...' : 'Hubungkan Google & Hapus'}
+                    </span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
