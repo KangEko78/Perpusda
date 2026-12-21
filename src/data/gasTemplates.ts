@@ -33,7 +33,8 @@ const SHEET_SCHEMA = {
   ],
   PROGRES_BELAJAR: [
     'participantId', 'materiSelesaiJson', 'skorKuisJson',
-    'tahapSelesaiJson', 'videoSelesai', 'presentasiSiap', 'waktuUpdate'
+    'tahapSelesaiJson', 'videoSelesai', 'presentasiSiap', 'waktuUpdate',
+    'sumarliMoralValue', 'sumarliFlipbookLink'
   ],
   EVALUASI_AKHIR: [
     'participantId', 'skorPosttest', 'skorPretest', 'peningkatanSkor',
@@ -64,6 +65,17 @@ function ensureSheetsSetup() {
       sheet.appendRow(SHEET_SCHEMA[sheetName]);
       sheet.getRange(1, 1, 1, SHEET_SCHEMA[sheetName].length).setFontWeight('bold');
       sheet.setFrozenRows(1);
+    } else {
+      const existingHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function (h) {
+        return String(h || '').trim();
+      });
+      const missingHeaders = SHEET_SCHEMA[sheetName].filter(function (col) {
+        return existingHeaders.indexOf(col) === -1;
+      });
+      if (missingHeaders.length > 0) {
+        const startCol = existingHeaders.length + 1;
+        sheet.getRange(1, startCol, 1, missingHeaders.length).setValues([missingHeaders]).setFontWeight('bold');
+      }
     }
   });
   return { ok: true, message: 'Semua 6 sheet berhasil disiapkan.' };
@@ -326,7 +338,9 @@ function saveProgress(data) {
     JSON.stringify(data.tahapSelesai || []),
     Boolean(data.videoConfig && data.videoConfig.videoSelesai),
     Boolean(data.presentasiConfig && data.presentasiConfig.siapPresentasi),
-    now
+    now,
+    String(data.sumarliMoralValue || ''),
+    String(data.sumarliFlipbookLink || '')
   ]);
   return { ok: true, waktuUpdate: now };
 }
@@ -681,7 +695,7 @@ export const SETUP_GUIDES = {
     'DIAGNOSIS_AWAL: participantId, skorPengetahuan, kategoriKemampuan, pengalamanAI, pengalamanDesain, pengalamanVideo, rekomendasiBelajar, jawabanJson, waktuSubmit',
     'KARAKTER_AI: characterId, participantId, namaKarakter, imajinasi, modeInput, avatarDasarId, persetujuanWali, kekuatanUtama, deskripsiVisual, detailKostum, paletWarna, propertiAndalan, promptKonsistensi, waktuSimpan',
     'STORYBOARD: storyboardId, participantId, characterId, judulCerita, latarCerita, ringkasanKonsistensi, scenesJson, waktuSimpan',
-    'PROGRES_BELAJAR: participantId, materiSelesaiJson, skorKuisJson, tahapSelesaiJson, videoSelesai, presentasiSiap, waktuUpdate',
+    'PROGRES_BELAJAR: participantId, materiSelesaiJson, skorKuisJson, tahapSelesaiJson, videoSelesai, presentasiSiap, waktuUpdate, sumarliMoralValue, sumarliFlipbookLink',
     'EVALUASI_AKHIR: participantId, skorPosttest, skorPretest, peningkatanSkor, refleksiMenarik, refleksiTantangan, refleksiRencana, waktuSubmit',
   ],
 };

@@ -121,6 +121,8 @@ export interface LearningProgressRecord {
   tahapSelesai: LearningStageId[];
   videoConfig: VideoEditingConfig;
   presentasiConfig: PresentationConfig;
+  sumarliMoralValue?: string;
+  sumarliFlipbookLink?: string;
   waktuUpdate: string;
 }
 
@@ -164,7 +166,7 @@ export interface SpeakerModule {
   warnaAksen: 'sky' | 'amber' | 'emerald' | 'indigo';
   tujuan: string[];
   penjelasan: { judul: string; isi: string }[];
-  contohPrompt: { judul: string; prompt: string; catatan: string };
+  contohPrompt?: { judul: string; prompt: string; catatan: string };
   aktivitas: { judul: string; langkah: string[] };
   kuis: QuizQuestion[];
 }

@@ -1,7 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Check, CheckCircle2, Copy, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, RotateCcw, Sparkles } from 'lucide-react';
 import type { LearningProgressRecord, LearningStageId, ParticipantRecord, SpeakerId } from '../types/studio.ts';
-import { ISLAMIC_HERO_PRESETS, RAMADHAN_DOA_PRESETS, SPEAKER_MODULES, SPEAKER_PROMPT_LABS, type IslamicHeroPreset, type RamadhanDoaPreset } from '../data/curriculum.ts';
+import {
+  AGE_LEVEL_PRESETS,
+  ISLAMIC_HERO_PRESETS,
+  MANGA_STYLE_PRESETS,
+  RAMADHAN_DOA_PRESETS,
+  SPEAKER_MODULES,
+  SPEAKER_PROMPT_LABS,
+  buildSumarliFlipbookPrompt,
+  buildSumarliPageImagePrompts,
+  type AgeLevelId,
+  type IslamicHeroPreset,
+  type MangaStyleId,
+  type RamadhanDoaPreset,
+} from '../data/curriculum.ts';
 
 interface SpeakerMaterialsSectionProps {
   participant: ParticipantRecord | null;
@@ -34,9 +47,172 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
   const [labPresetTab, setLabPresetTab] = useState<'doa' | 'tokoh'>('tokoh');
   const [selectedDoaId, setSelectedDoaId] = useState<string>('');
   const [selectedHeroId, setSelectedHeroId] = useState<string>(ISLAMIC_HERO_PRESETS[0].id);
+  const [mangaStyleId, setMangaStyleId] = useState<MangaStyleId>('anime_sinematik');
+  const [ageLevelId, setAgeLevelId] = useState<AgeLevelId>('sd');
+  const [includeMiniQuiz, setIncludeMiniQuiz] = useState<boolean>(true);
+  const [showFallbackPrompts, setShowFallbackPrompts] = useState<boolean>(false);
+  const [copiedImagePromptId, setCopiedImagePromptId] = useState<string>('');
+  const [sumarliPracticeChecks, setSumarliPracticeChecks] = useState<[boolean, boolean, boolean]>([false, false, false]);
+  const [sumarliMoralNote, setSumarliMoralNote] = useState<string>('');
+  const [sumarliShareLink, setSumarliShareLink] = useState<string>('');
+  const [copiedForGemini, setCopiedForGemini] = useState<boolean>(false);
+
+  const practiceStorageKey = participant ? `hlc_sumarli_practice_${participant.participantId}` : 'hlc_sumarli_practice_guest';
+
+  useEffect(() => {
+    let localMoral = '';
+    let localLink = '';
+    try {
+      const raw = localStorage.getItem(practiceStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { checks?: [boolean, boolean, boolean]; moralNote?: string; shareLink?: string };
+        if (Array.isArray(parsed.checks) && parsed.checks.length === 3) {
+          setSumarliPracticeChecks([Boolean(parsed.checks[0]), Boolean(parsed.checks[1]), Boolean(parsed.checks[2])]);
+        }
+        if (typeof parsed.moralNote === 'string') localMoral = parsed.moralNote;
+        if (typeof parsed.shareLink === 'string') localLink = parsed.shareLink;
+      }
+    } catch {
+      // Abaikan jika penyimpanan browser tidak tersedia
+    }
+    setSumarliMoralNote(progress?.sumarliMoralValue || localMoral);
+    setSumarliShareLink(progress?.sumarliFlipbookLink || localLink);
+  }, [practiceStorageKey, progress?.sumarliMoralValue, progress?.sumarliFlipbookLink]);
+
+  const persistSumarliPractice = (checks: [boolean, boolean, boolean], moralNote: string, shareLink: string) => {
+    try {
+      localStorage.setItem(practiceStorageKey, JSON.stringify({ checks, moralNote, shareLink }));
+    } catch {
+      // Abaikan jika kuota localStorage penuh
+    }
+  };
+
+  const handleTogglePracticeCheck = (index: 0 | 1 | 2, checked: boolean) => {
+    const next: [boolean, boolean, boolean] = [...sumarliPracticeChecks] as [boolean, boolean, boolean];
+    next[index] = checked;
+    setSumarliPracticeChecks(next);
+    persistSumarliPractice(next, sumarliMoralNote, sumarliShareLink);
+  };
+
+  const handleMoralNoteChange = (val: string) => {
+    setSumarliMoralNote(val);
+    persistSumarliPractice(sumarliPracticeChecks, val, sumarliShareLink);
+  };
+
+  const handleShareLinkChange = (val: string) => {
+    setSumarliShareLink(val);
+    persistSumarliPractice(sumarliPracticeChecks, sumarliMoralNote, val);
+  };
+
+  const handleCopyPromptForGemini = async () => {
+    try {
+      await navigator.clipboard.writeText(customLabPrompt);
+      setCopiedForGemini(true);
+      setTimeout(() => setCopiedForGemini(false), 2600);
+    } catch {
+      setCopiedForGemini(false);
+    }
+  };
+
+  const allPracticeChecked = sumarliPracticeChecks.every(Boolean);
+
+  const handleCompleteSumarliPractice = async () => {
+    if (!participant) {
+      setFeedbackMsg('Sesi peserta belum siap.');
+      return;
+    }
+    if (!allPracticeChecked) {
+      setFeedbackMsg('Centang ketiga langkah praktik di atas terlebih dahulu ya.');
+      return;
+    }
+    const trimmedLink = sumarliShareLink.trim();
+    if (trimmedLink && !/^https?:\/\/\S+/i.test(trimmedLink)) {
+      setFeedbackMsg('Tautan Flipbook harus diawali https:// atau http:// yang valid.');
+      return;
+    }
+    setSaving(true);
+    setFeedbackMsg('');
+    try {
+      const nextMateri = Array.from(new Set([...(progress?.materiSelesai || []), 'sumarli'])) as SpeakerId[];
+      const nextScores = { ...(progress?.skorKuisMateri || {}), sumarli: progress?.skorKuisMateri?.sumarli ?? 100 };
+      const res = await fetch('/api/progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participantId: participant.participantId,
+          materiSelesai: nextMateri,
+          skorKuisMateri: nextScores,
+          sumarliMoralValue: sumarliMoralNote.trim(),
+          sumarliFlipbookLink: trimmedLink,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        onProgressUpdated(json.progress);
+        setFeedbackMsg(
+          trimmedLink || sumarliMoralNote.trim()
+            ? 'Hebat! Praktik, moral value, dan tautan Flipbook sudah tersimpan ke progres & dikirim ke Google Sheet.'
+            : 'Hebat! Praktik Flipbook Gemini /canvas materi Pak Sumarli sudah tercatat selesai & dikirim ke Google Sheet.'
+        );
+      } else {
+        setFeedbackMsg(json.error || 'Gagal menyimpan progres.');
+      }
+    } catch {
+      setFeedbackMsg('Gagal menghubungi server.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const selectedDoa = RAMADHAN_DOA_PRESETS.find((d) => d.id === selectedDoaId) || null;
   const selectedHero = ISLAMIC_HERO_PRESETS.find((h) => h.id === selectedHeroId) || null;
+
+  const sumarliPageImagePrompts =
+    selectedId === 'sumarli'
+      ? buildSumarliPageImagePrompts({
+          tokoh: varValues['Nama & Julukan Tokoh'] || (selectedHero ? `${selectedHero.nama} — ${selectedHero.julukan}` : 'Tokoh Teladan Islam'),
+          eraSejarah: varValues['Era & Latar Sejarah'] || selectedHero?.eraSejarah || 'Sejarah Peradaban Islam',
+          styleId: mangaStyleId,
+          heroId: selectedHero?.id,
+          isSahabatTakzim: selectedHero?.isSahabatTakzim,
+          doaInfo: selectedDoa
+            ? { judul: selectedDoa.judul, arab: selectedDoa.arab, latin: selectedDoa.latin, arti: selectedDoa.arti }
+            : null,
+        })
+      : [];
+
+  const handleCopyImagePrompt = async (id: string, prompt: string) => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopiedImagePromptId(id);
+      setTimeout(() => setCopiedImagePromptId(''), 1800);
+    } catch {
+      setCopiedImagePromptId('');
+    }
+  };
+
+  const buildSumarliPromptFromVars = (
+    vars: Record<string, string>,
+    styleId: MangaStyleId,
+    hero: IslamicHeroPreset | null,
+    doa: RamadhanDoaPreset | null,
+    nextAgeLevel: AgeLevelId = ageLevelId,
+    nextIncludeMiniQuiz: boolean = includeMiniQuiz
+  ) =>
+    buildSumarliFlipbookPrompt({
+      tokoh: vars['Nama & Julukan Tokoh'] || (hero ? `${hero.nama} — ${hero.julukan}` : 'Tokoh Teladan Islam'),
+      eraSejarah: vars['Era & Latar Sejarah'] || hero?.eraSejarah || 'Sejarah Peradaban Islam',
+      kisahTeladan: vars['Kisah Teladan & Ujian Nyata'] || hero?.kisahTeladan || '',
+      moralValue: vars['Moral Value Utama'] || hero?.pesanMoral || '',
+      styleId,
+      ageLevel: nextAgeLevel,
+      includeMiniQuiz: nextIncludeMiniQuiz,
+      heroId: hero?.id,
+      siapaMereka: hero?.siapaMereka,
+      pertanyaanRefleksi: hero?.pertanyaanRefleksi,
+      isSahabatTakzim: hero?.isSahabatTakzim,
+      doaInfo: doa ? { judul: doa.judul, arab: doa.arab, latin: doa.latin, arti: doa.arti } : null,
+    });
 
   const buildAssembledPrompt = (speakerId: SpeakerId, values: Record<string, string>) => {
     const targetLab = SPEAKER_PROMPT_LABS[speakerId];
@@ -53,16 +229,47 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
     lab.variabel.forEach((v) => {
       initialVars[v.label] = v.defaultVal;
     });
+    const defaultHero = ISLAMIC_HERO_PRESETS[0];
     setVarValues(initialVars);
     setSelectedDoaId('');
-    setSelectedHeroId(ISLAMIC_HERO_PRESETS[0].id);
-    setCustomLabPrompt(buildAssembledPrompt(selectedId, initialVars));
+    setSelectedHeroId(defaultHero.id);
+    if (selectedId === 'sumarli') {
+      setCustomLabPrompt(buildSumarliPromptFromVars(initialVars, mangaStyleId, defaultHero, null, ageLevelId, includeMiniQuiz));
+    } else {
+      setCustomLabPrompt(buildAssembledPrompt(selectedId, initialVars));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
   const handleVariableChange = (label: string, value: string) => {
     const nextVars = { ...varValues, [label]: value };
     setVarValues(nextVars);
-    setCustomLabPrompt(buildAssembledPrompt(selectedId, nextVars));
+    if (selectedId === 'sumarli') {
+      setCustomLabPrompt(buildSumarliPromptFromVars(nextVars, mangaStyleId, selectedHero, selectedDoa));
+    } else {
+      setCustomLabPrompt(buildAssembledPrompt(selectedId, nextVars));
+    }
+  };
+
+  const handleMangaStyleChange = (nextStyle: MangaStyleId) => {
+    setMangaStyleId(nextStyle);
+    if (selectedId === 'sumarli') {
+      setCustomLabPrompt(buildSumarliPromptFromVars(varValues, nextStyle, selectedHero, selectedDoa));
+    }
+  };
+
+  const handleAgeLevelChange = (nextAge: AgeLevelId) => {
+    setAgeLevelId(nextAge);
+    if (selectedId === 'sumarli') {
+      setCustomLabPrompt(buildSumarliPromptFromVars(varValues, mangaStyleId, selectedHero, selectedDoa, nextAge, includeMiniQuiz));
+    }
+  };
+
+  const handleToggleMiniQuiz = (checked: boolean) => {
+    setIncludeMiniQuiz(checked);
+    if (selectedId === 'sumarli') {
+      setCustomLabPrompt(buildSumarliPromptFromVars(varValues, mangaStyleId, selectedHero, selectedDoa, ageLevelId, checked));
+    }
   };
 
   const handleResetLabPrompt = () => {
@@ -70,10 +277,18 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
     lab.variabel.forEach((v) => {
       initialVars[v.label] = v.defaultVal;
     });
+    const defaultHero = ISLAMIC_HERO_PRESETS[0];
     setVarValues(initialVars);
     setSelectedDoaId('');
-    setSelectedHeroId(ISLAMIC_HERO_PRESETS[0].id);
-    setCustomLabPrompt(buildAssembledPrompt(selectedId, initialVars));
+    setSelectedHeroId(defaultHero.id);
+    setMangaStyleId('anime_sinematik');
+    setAgeLevelId('sd');
+    setIncludeMiniQuiz(true);
+    if (selectedId === 'sumarli') {
+      setCustomLabPrompt(buildSumarliPromptFromVars(initialVars, 'anime_sinematik', defaultHero, null, 'sd', true));
+    } else {
+      setCustomLabPrompt(buildAssembledPrompt(selectedId, initialVars));
+    }
   };
 
   const handleApplyDoaPreset = (doa: RamadhanDoaPreset) => {
@@ -81,14 +296,12 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
     setSelectedHeroId('');
     const nextVars = { ...varValues };
     if (selectedId === 'sumarli') {
-      nextVars['Lokasi Banyuwangi'] = doa.latarCerita;
-      nextVars['Masalah Utama'] = doa.konflikCerita;
-      nextVars['Pesan Kebaikan'] = `${doa.pesanMoral} serta membiasakan ${doa.judul}`;
+      nextVars['Nama & Julukan Tokoh'] = `Kisah Ramadhan: ${doa.judul}`;
+      nextVars['Era & Latar Sejarah'] = doa.latarCerita;
+      nextVars['Kisah Teladan & Ujian Nyata'] = doa.konflikCerita;
+      nextVars['Moral Value Utama'] = `${doa.pesanMoral} serta membiasakan ${doa.judul}`;
       setVarValues(nextVars);
-      const base = buildAssembledPrompt('sumarli', nextVars);
-      setCustomLabPrompt(
-        `${base} Sisipkan dialog karakter saat membacakan ${doa.judul}: "${doa.latin}" (${doa.arti}).`
-      );
+      setCustomLabPrompt(buildSumarliPromptFromVars(nextVars, mangaStyleId, null, doa));
     } else if (selectedId === 'ahmad_andy') {
       nextVars['Properti Andalan'] = 'buku saku doa Ramadhan bercahaya & lentera kecil';
       setVarValues(nextVars);
@@ -118,12 +331,12 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
     setSelectedDoaId('');
     const nextVars = { ...varValues };
     if (selectedId === 'sumarli') {
-      nextVars['Nama & Peran Tokoh'] = `Pahlawan Muda ala ${hero.nama} (${hero.julukan})`;
-      nextVars['Lokasi Banyuwangi'] = hero.latarCerita;
-      nextVars['Masalah Utama'] = hero.konflikCerita;
-      nextVars['Pesan Kebaikan'] = hero.pesanMoral;
+      nextVars['Nama & Julukan Tokoh'] = `${hero.nama} — ${hero.julukan}`;
+      nextVars['Era & Latar Sejarah'] = hero.eraSejarah;
+      nextVars['Kisah Teladan & Ujian Nyata'] = hero.kisahTeladan;
+      nextVars['Moral Value Utama'] = hero.pesanMoral;
       setVarValues(nextVars);
-      setCustomLabPrompt(buildAssembledPrompt('sumarli', nextVars));
+      setCustomLabPrompt(buildSumarliPromptFromVars(nextVars, mangaStyleId, hero, null));
     } else if (selectedId === 'ahmad_andy') {
       nextVars['Imajinasi Karakter'] = `${hero.imajinasi} terinspirasi ${hero.nama}`;
       nextVars['Kostum & 3 Warna'] = `busana santun bernuansa ${hero.warna}`;
@@ -147,6 +360,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
   };
 
   const handleCopyPrompt = async () => {
+    if (!mod.contohPrompt) return;
     try {
       await navigator.clipboard.writeText(mod.contohPrompt.prompt);
       setCopiedPrompt(true);
@@ -277,7 +491,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
               </div>
               {isCompleted && (
                 <div className="text-xs font-semibold text-emerald-300 tabular-nums">
-                  Selesai · Skor {savedScore ?? 100}/100
+                  {mod.id === 'sumarli' ? 'Selesai · Praktik Tuntas' : `Selesai · Skor ${savedScore ?? 100}/100`}
                 </div>
               )}
             </div>
@@ -307,23 +521,25 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
               ))}
             </div>
 
-            <div className="pt-4 border-t border-white/10">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <h4 className="text-sm font-bold text-white">{mod.contohPrompt.judul}</h4>
-                <button
-                  type="button"
-                  onClick={handleCopyPrompt}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
-                >
-                  {copiedPrompt ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedPrompt ? 'Tersalin' : 'Salin Contoh'}</span>
-                </button>
+            {mod.contohPrompt && (
+              <div className="pt-4 border-t border-white/10">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <h4 className="text-sm font-bold text-white">{mod.contohPrompt.judul}</h4>
+                  <button
+                    type="button"
+                    onClick={handleCopyPrompt}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    {copiedPrompt ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedPrompt ? 'Tersalin' : 'Salin Contoh'}</span>
+                  </button>
+                </div>
+                <div className="p-4 rounded-xl bg-[#070B14] border border-white/10 text-sky-200 text-xs sm:text-sm font-mono leading-relaxed whitespace-pre-line max-h-96 overflow-y-auto">
+                  {mod.contohPrompt.prompt}
+                </div>
+                <p className="text-xs text-slate-400 mt-2 leading-relaxed">{mod.contohPrompt.catatan}</p>
               </div>
-              <div className="p-4 rounded-xl bg-[#070B14] border border-white/10 text-sky-200 text-xs sm:text-sm font-mono leading-relaxed">
-                {mod.contohPrompt.prompt}
-              </div>
-              <p className="text-xs text-slate-400 mt-2">{mod.contohPrompt.catatan}</p>
-            </div>
+            )}
           </div>
 
           <div className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-6 space-y-4">
@@ -467,21 +683,116 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                     })}
                   </div>
                   {selectedHero && (
-                    <div className="p-3 rounded-xl bg-[#0F172A] border border-amber-400/25 space-y-1">
-                      <div className="text-xs font-bold text-amber-300">
-                        Pesan Moral · {selectedHero.nama}
+                    <div className="p-3 rounded-xl bg-[#0F172A] border border-amber-400/25 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-amber-300">
+                          {selectedId === 'sumarli' ? `Siapa Mereka? · ${selectedHero.nama}` : `Pesan Moral · ${selectedHero.nama}`}
+                        </div>
+                        {selectedId === 'sumarli' && (
+                          <span className="text-xs font-mono text-sky-300">
+                            {selectedHero.eraSejarah}
+                          </span>
+                        )}
                       </div>
-                      <div className="text-xs text-slate-200 leading-relaxed">{selectedHero.pesanMoral}</div>
+                      <div className="text-xs text-slate-200 leading-relaxed">
+                        {selectedId === 'sumarli' ? selectedHero.siapaMereka : selectedHero.pesanMoral}
+                      </div>
+                      {selectedId === 'sumarli' && (
+                        <div className="text-xs text-emerald-300 leading-relaxed pt-1 border-t border-white/10">
+                          <strong className="text-emerald-200">Moral Value:</strong> {selectedHero.pesanMoral}
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
               )}
             </div>
 
+            {selectedId === 'sumarli' && (
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-[#070B14]/85 border border-sky-400/25 space-y-2.5">
+                  <div className="text-xs font-bold text-sky-300">
+                    Pilih Gaya Visual Flipbook (Manga / Anime Adaptif):
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {MANGA_STYLE_PRESETS.map((style) => {
+                      const active = mangaStyleId === style.id;
+                      return (
+                        <button
+                          key={style.id}
+                          type="button"
+                          onClick={() => handleMangaStyleChange(style.id)}
+                          className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-sky-400 border-sky-400 text-slate-950 font-bold'
+                              : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold truncate">{style.label}</div>
+                          <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
+                            {style.singkat}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl bg-[#070B14]/85 border border-indigo-400/25 space-y-2">
+                    <div className="text-xs font-bold text-indigo-300">
+                      Level Pembaca &amp; Bahasa:
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {AGE_LEVEL_PRESETS.map((lvl) => {
+                        const active = ageLevelId === lvl.id;
+                        return (
+                          <button
+                            key={lvl.id}
+                            type="button"
+                            onClick={() => handleAgeLevelChange(lvl.id)}
+                            className={`min-h-[42px] px-2.5 py-1.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-indigo-400 border-indigo-400 text-slate-950 font-bold'
+                                : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold truncate">{lvl.label}</div>
+                            <div className={`text-xs truncate ${active ? 'text-slate-900/80' : 'text-slate-300'}`}>
+                              {lvl.rentang}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <label className="p-3.5 rounded-xl bg-[#070B14]/85 border border-emerald-400/25 flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeMiniQuiz}
+                      onChange={(e) => handleToggleMiniQuiz(e.target.checked)}
+                      className="mt-1 w-4 h-4 rounded border-white/25 accent-emerald-400 shrink-0"
+                    />
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-emerald-300">
+                        Sertakan Kuis Mini (3 Soal)
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        Tambahkan 3 soal tebak fakta &amp; moral value di halaman penutup Flipbook.
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {lab.variabel.map((v) => {
                 const isHeroField =
-                  v.label === 'Nama & Peran Tokoh' || v.label === 'Imajinasi Karakter';
+                  v.label === 'Nama & Peran Tokoh' ||
+                  v.label === 'Nama & Julukan Tokoh' ||
+                  v.label === 'Imajinasi Karakter';
                 return (
                   <div key={v.label}>
                     <label className="block text-xs sm:text-sm font-semibold text-slate-200 mb-1.5">
@@ -520,26 +831,111 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5 gap-2">
+              <div className="flex flex-wrap items-center justify-between mb-1.5 gap-2">
                 <label className="text-xs sm:text-sm font-semibold text-slate-200">
-                  Hasil Kalimat Prompt (Bisa Diedit Sendiri)
+                  {selectedId === 'sumarli'
+                    ? 'Hasil Kalimat Prompt Flipbook Gemini /canvas (Bisa Diedit Sendiri)'
+                    : 'Hasil Kalimat Prompt (Bisa Diedit Sendiri)'}
                 </label>
                 <button
                   type="button"
                   onClick={handleCopyLabPrompt}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-semibold hover:bg-white/15 cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-200 text-xs font-bold hover:bg-amber-400/25 cursor-pointer shrink-0"
                 >
                   {copiedLabPrompt ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedLabPrompt ? 'Prompt Tersalin!' : 'Salin Prompt'}</span>
+                  <span>{copiedLabPrompt ? 'Prompt Tersalin!' : selectedId === 'sumarli' ? 'Salin Prompt /canvas' : 'Salin Prompt'}</span>
                 </button>
               </div>
               <textarea
-                rows={4}
+                rows={selectedId === 'sumarli' ? 12 : 4}
                 value={customLabPrompt}
                 onChange={(e) => setCustomLabPrompt(e.target.value)}
                 className="w-full p-3.5 rounded-xl border border-white/15 bg-[#070B14] font-mono text-xs sm:text-sm text-sky-200 leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400/50"
               />
             </div>
+
+            {selectedId === 'sumarli' && (
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 space-y-2">
+                <div className="text-xs sm:text-sm font-bold text-emerald-200">
+                  Cara Cepat Membuka Gemini /canvas:
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-200">
+                  <div className="p-2.5 rounded-lg bg-[#070B14]/70 border border-white/10">
+                    <span className="font-mono font-bold text-emerald-300">1.</span> Buka <span className="font-semibold text-white">Gemini AI</span>, klik ikon alat / <span className="font-mono text-sky-300">+</span> lalu pilih <span className="font-mono text-sky-300">Canvas</span>.
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#070B14]/70 border border-white/10">
+                    <span className="font-mono font-bold text-emerald-300">2.</span> Tempel prompt di atas &amp; kirim. Jika muncul opsi <span className="font-semibold text-white">Tambahkan fitur Gemini</span>, klik agar ilustrasi &amp; audio aktif.
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#070B14]/70 border border-white/10">
+                    <span className="font-mono font-bold text-emerald-300">3.</span> Tunggu ilustrasi ter-generate otomatis, dengarkan narasi, lalu <span className="font-semibold text-white">cek fakta sejarahnya</span>!
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {selectedId === 'sumarli' && sumarliPageImagePrompts.length > 0 && (
+              <div className="rounded-xl bg-[#070B14]/85 border border-amber-400/25 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowFallbackPrompts((prev) => !prev)}
+                  aria-expanded={showFallbackPrompts}
+                  className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-xs sm:text-sm font-bold text-amber-300">
+                      Cadangan Prompt Ilustrasi Manga/Anime (Per Halaman)
+                    </div>
+                    <div className="text-xs text-slate-300">
+                      {showFallbackPrompts
+                        ? 'Klik untuk menyembunyikan — gunakan hanya jika generate otomatis di Canvas dibatasi.'
+                        : 'Buka bagian ini hanya jika akun membatasi generate gambar otomatis di Canvas.'}
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-amber-300 shrink-0 transition-transform ${showFallbackPrompts ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {showFallbackPrompts && (
+                  <div className="px-3.5 pb-3.5 pt-1 border-t border-white/10 space-y-2.5">
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Buat 4 gambar di chat Gemini memakai prompt di bawah, lalu tempel (<span className="font-mono text-amber-200">Ctrl+V</span>) atau unggah ke halaman Flipbookmu.
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5">
+                      {sumarliPageImagePrompts.map((item) => {
+                        const isCopied = copiedImagePromptId === item.id;
+                        return (
+                          <div
+                            key={item.id}
+                            className="p-3 rounded-xl bg-[#0F172A] border border-white/10 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <div className="text-xs font-bold text-white">
+                                  {item.label}{' '}
+                                  <span className="font-mono text-sky-300 font-normal">({item.aspectRatio})</span>
+                                </div>
+                                <div className="text-xs text-slate-400">{item.ringkas}</div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyImagePrompt(item.id, item.prompt)}
+                                className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-400/15 border border-sky-400/35 text-sky-200 text-xs font-bold hover:bg-sky-400/25 cursor-pointer shrink-0"
+                              >
+                                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                <span>{isCopied ? 'Tersalin!' : 'Salin Gambar'}</span>
+                              </button>
+                            </div>
+                            <div className="text-xs font-mono text-slate-300 leading-relaxed line-clamp-2">
+                              {item.prompt}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/25 space-y-1.5">
               <div className="text-xs sm:text-sm font-bold text-sky-200">Tips Pintar Menulis Prompt:</div>
@@ -550,6 +946,212 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
               </ul>
             </div>
 
+            {selectedId !== 'sumarli' && (
+              <button
+                type="button"
+                onClick={() => onNavigateStageWithPrompt(lab.targetStage, customLabPrompt)}
+                className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400 text-slate-950 text-sm sm:text-base font-bold hover:bg-amber-300 transition-colors cursor-pointer"
+              >
+                <span>{lab.tombolStudioLabel}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {selectedId === 'sumarli' ? (
+            <div className="bg-[#0F172A]/90 border border-emerald-400/30 rounded-2xl p-6 space-y-5">
+              <div>
+                <div className="text-xs font-bold text-emerald-300 tracking-wide">
+                  Praktik Langsung · Gemini AI /canvas
+                </div>
+                <h4 className="text-base sm:text-lg font-bold text-white mt-0.5">
+                  Ayo Kita Praktik di Gemini AI!
+                </h4>
+                <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                  Salin prompt Flipbook dari kotak di atas, buka Gemini AI mode <span className="font-mono text-sky-300">Canvas</span>, lalu tempel (<span className="font-mono text-amber-200">Ctrl+V</span>) untuk melihat buku kisah teladanmu hidup!
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={handleCopyPromptForGemini}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300 transition-colors cursor-pointer"
+                >
+                  {copiedForGemini ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copiedForGemini ? 'Prompt Tersalin!' : '1. Salin Prompt'}</span>
+                </button>
+                <a
+                  href="https://gemini.google.com/app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    void handleCopyPromptForGemini();
+                  }}
+                  className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-400 text-slate-950 text-sm font-bold hover:bg-emerald-300 transition-colors"
+                >
+                  <span>2. Buka Gemini AI</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              </div>
+
+              {copiedForGemini && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-amber-100 leading-relaxed">
+                  Prompt sudah tersalin ke clipboard. Di tab Gemini AI, aktifkan <strong>Canvas</strong> lalu tekan <strong>Ctrl+V</strong> (tempel) dan kirim!
+                </div>
+              )}
+
+              <div className="space-y-2.5 pt-2 border-t border-white/10">
+                <div className="text-xs sm:text-sm font-bold text-white">
+                  Checklist Praktik (Pengganti Kuis):
+                </div>
+                {[
+                  'Sudah mengaktifkan mode Canvas di Gemini AI & menempel prompt',
+                  'Flipbook 3D, ilustrasi otomatis, & audio narasi sudah berjalan',
+                  'Sudah mengecek fakta sejarah & moral value bersama guru',
+                ].map((label, idx) => {
+                  const i = idx as 0 | 1 | 2;
+                  return (
+                    <label
+                      key={i}
+                      className="flex items-start gap-2.5 p-3 rounded-xl bg-[#070B14]/75 border border-white/15 text-xs sm:text-sm text-slate-200 cursor-pointer hover:bg-white/5 transition-colors"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={sumarliPracticeChecks[i]}
+                        onChange={(e) => handleTogglePracticeCheck(i, e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded border-white/25 accent-emerald-400 shrink-0"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-3 pt-2 border-t border-white/10">
+                <div>
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-200 mb-1.5">
+                    Moral Value Pilihan Saya (Opsional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={sumarliMoralNote}
+                    onChange={(e) => handleMoralNoteChange(e.target.value)}
+                    placeholder="Contoh: Dari Muhammad Al-Fatih, aku belajar disiplin belajar dan tidak mudah menyerah..."
+                    className="w-full p-3 rounded-xl border border-white/15 bg-[#070B14] text-slate-100 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-200 mb-1.5">
+                    Tautan Hasil Flipbook Gemini (Opsional)
+                  </label>
+                  <input
+                    type="url"
+                    value={sumarliShareLink}
+                    onChange={(e) => handleShareLinkChange(e.target.value)}
+                    placeholder="https://gemini.google.com/share/..."
+                    className="min-h-[42px] w-full px-3.5 py-2 rounded-xl border border-white/15 bg-[#070B14] text-slate-100 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+                  />
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    Otomatis ikut tersimpan ke Google Sheet (<span className="font-mono text-sky-300">PROGRES_BELAJAR</span>) &amp; dashboard guru saat kamu menekan tombol simpan di bawah.
+                  </p>
+                </div>
+              </div>
+
+              {feedbackMsg && (
+                <div className="p-3.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-xs sm:text-sm font-medium text-sky-200">
+                  {feedbackMsg}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={saving || !allPracticeChecked}
+                onClick={handleCompleteSumarliPractice}
+                className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white/10 border border-white/15 text-white text-sm sm:text-base font-semibold hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>
+                  {saving
+                    ? 'Menyimpan...'
+                    : isCompleted
+                    ? 'Praktik Tersimpan (Perbarui Status Selesai)'
+                    : 'Tandai Materi Pak Sumarli Selesai'}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-6 space-y-5">
+              <div>
+                <h4 className="text-base sm:text-lg font-bold text-white">Kuis Seru Materi {mod.pemateri}</h4>
+                <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                  Jawab 3 pertanyaan singkat ini untuk mencatat materi sudah selesai dipelajari.
+                </p>
+              </div>
+
+              <div className="space-y-5">
+                {mod.kuis.map((q, idx) => (
+                  <div key={q.id} className="space-y-2.5">
+                    <div className="text-sm sm:text-base font-semibold text-white">
+                      {idx + 1}. {q.pertanyaan}
+                    </div>
+                    <div className="space-y-2">
+                      {q.pilihan.map((opt, optIdx) => {
+                        const picked = quizAnswers[q.id] === optIdx;
+                        const showResult = savedScore !== undefined || feedbackMsg !== '';
+                        const isRight = optIdx === q.jawabanBenar;
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            onClick={() => setQuizAnswers({ ...quizAnswers, [q.id]: optIdx })}
+                            className={`min-h-[48px] w-full px-4 py-3 rounded-xl border text-left text-sm transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                              picked
+                                ? 'bg-amber-400/20 border-amber-400 text-white font-semibold'
+                                : 'bg-[#070B14]/75 border-white/15 text-slate-200 hover:bg-white/5'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <span
+                                className={`w-6 h-6 rounded-md font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
+                                  picked ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                                }`}
+                              >
+                                {String.fromCharCode(65 + optIdx)}
+                              </span>
+                              <span>{opt}</span>
+                            </span>
+                            {showResult && picked && (
+                              <span className={`text-xs font-semibold shrink-0 ${isRight ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                {isRight ? '✓ Benar! Hebat!' : 'Cek lagi ya'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {feedbackMsg && (
+                <div className="p-3.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-xs sm:text-sm font-medium text-sky-200">
+                  {feedbackMsg}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleCompleteQuiz}
+                className="min-h-[48px] w-full py-3 px-4 rounded-xl bg-white/10 border border-white/15 text-white text-sm sm:text-base font-semibold hover:bg-white/15 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {saving ? 'Menyimpan...' : 'Kirim Kuis & Tandai Materi Selesai'}
+              </button>
+            </div>
+          )}
+
+          {selectedId === 'sumarli' && (
             <button
               type="button"
               onClick={() => onNavigateStageWithPrompt(lab.targetStage, customLabPrompt)}
@@ -558,76 +1160,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
               <span>{lab.tombolStudioLabel}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
-
-          <div className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-6 space-y-5">
-            <div>
-              <h4 className="text-base sm:text-lg font-bold text-white">Kuis Seru Materi {mod.pemateri}</h4>
-              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-                Jawab 3 pertanyaan singkat ini untuk mencatat materi sudah selesai dipelajari.
-              </p>
-            </div>
-
-            <div className="space-y-5">
-              {mod.kuis.map((q, idx) => (
-                <div key={q.id} className="space-y-2.5">
-                  <div className="text-sm sm:text-base font-semibold text-white">
-                    {idx + 1}. {q.pertanyaan}
-                  </div>
-                  <div className="space-y-2">
-                    {q.pilihan.map((opt, optIdx) => {
-                      const picked = quizAnswers[q.id] === optIdx;
-                      const showResult = savedScore !== undefined || feedbackMsg !== '';
-                      const isRight = optIdx === q.jawabanBenar;
-                      return (
-                        <button
-                          key={optIdx}
-                          type="button"
-                          onClick={() => setQuizAnswers({ ...quizAnswers, [q.id]: optIdx })}
-                          className={`min-h-[48px] w-full px-4 py-3 rounded-xl border text-left text-sm transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                            picked
-                              ? 'bg-amber-400/20 border-amber-400 text-white font-semibold'
-                              : 'bg-[#070B14]/75 border-white/15 text-slate-200 hover:bg-white/5'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <span
-                              className={`w-6 h-6 rounded-md font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
-                                picked ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-300'
-                              }`}
-                            >
-                              {String.fromCharCode(65 + optIdx)}
-                            </span>
-                            <span>{opt}</span>
-                          </span>
-                          {showResult && picked && (
-                            <span className={`text-xs font-semibold shrink-0 ${isRight ? 'text-emerald-300' : 'text-rose-300'}`}>
-                              {isRight ? '✓ Benar! Hebat!' : 'Cek lagi ya'}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {feedbackMsg && (
-              <div className="p-3.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-xs sm:text-sm font-medium text-sky-200">
-                {feedbackMsg}
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleCompleteQuiz}
-              className="min-h-[48px] w-full py-3 px-4 rounded-xl bg-white/10 border border-white/15 text-white text-sm sm:text-base font-semibold hover:bg-white/15 disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              {saving ? 'Menyimpan...' : 'Kirim Kuis & Tandai Materi Selesai'}
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </div>

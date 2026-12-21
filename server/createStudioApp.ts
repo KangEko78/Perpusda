@@ -63,6 +63,8 @@ function getDefaultProgress(participantId: string): LearningProgressRecord {
       skripPitch: '',
       siapPresentasi: false,
     },
+    sumarliMoralValue: '',
+    sumarliFlipbookLink: '',
     waktuUpdate: new Date().toISOString(),
   };
 }
@@ -371,6 +373,8 @@ async function hydrateFromAppsScript(forceRefresh = false): Promise<StudioDataba
             ...base.presentasiConfig,
             siapPresentasi: toBool(r.presentasiSiap, false),
           },
+          sumarliMoralValue: sanitizeText(r.sumarliMoralValue, 400),
+          sumarliFlipbookLink: sanitizeHttpUrl(r.sumarliFlipbookLink),
           waktuUpdate: String(r.waktuUpdate ?? '') || new Date().toISOString(),
         });
       });
@@ -471,6 +475,21 @@ async function syncToAppsScriptWebhook(action: string, data: unknown): Promise<W
 function sanitizeText(value: unknown, maxLen = 200): string {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, maxLen);
+}
+
+function sanitizeHttpUrl(value: unknown, maxLen = 500): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim().slice(0, maxLen);
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
 }
 
 export function createStudioApp() {
@@ -633,6 +652,14 @@ export function createStudioApp() {
               rec.presentasiConfig?.siapPresentasi ?? base.presentasiConfig.siapPresentasi
             ),
           },
+          sumarliMoralValue:
+            rec.sumarliMoralValue !== undefined
+              ? sanitizeText(rec.sumarliMoralValue, 400)
+              : base.sumarliMoralValue || '',
+          sumarliFlipbookLink:
+            rec.sumarliFlipbookLink !== undefined
+              ? sanitizeHttpUrl(rec.sumarliFlipbookLink)
+              : base.sumarliFlipbookLink || '',
           waktuUpdate: sanitizeText(rec.waktuUpdate, 48) || new Date().toISOString(),
         };
         const idx = db.PROGRES_BELAJAR.findIndex((p) => p.participantId === pid);
@@ -1157,6 +1184,18 @@ export function createStudioApp() {
       db.PROGRES_BELAJAR.find((p) => p.participantId === participantId) ||
       getDefaultProgress(participantId);
 
+    if (
+      typeof body.sumarliFlipbookLink === 'string' &&
+      body.sumarliFlipbookLink.trim() !== '' &&
+      !sanitizeHttpUrl(body.sumarliFlipbookLink)
+    ) {
+      res.status(400).json({
+        ok: false,
+        error: 'Tautan Flipbook harus diawali https:// atau http:// yang valid.',
+      });
+      return;
+    }
+
     const updated: LearningProgressRecord = {
       participantId,
       materiSelesai: Array.isArray(body.materiSelesai) ? body.materiSelesai : existing.materiSelesai,
@@ -1164,6 +1203,14 @@ export function createStudioApp() {
       tahapSelesai: Array.isArray(body.tahapSelesai) ? body.tahapSelesai : existing.tahapSelesai,
       videoConfig: body.videoConfig ? body.videoConfig : existing.videoConfig,
       presentasiConfig: body.presentasiConfig ? body.presentasiConfig : existing.presentasiConfig,
+      sumarliMoralValue:
+        body.sumarliMoralValue !== undefined
+          ? sanitizeText(body.sumarliMoralValue, 400)
+          : existing.sumarliMoralValue || '',
+      sumarliFlipbookLink:
+        body.sumarliFlipbookLink !== undefined
+          ? sanitizeHttpUrl(body.sumarliFlipbookLink)
+          : existing.sumarliFlipbookLink || '',
       waktuUpdate: new Date().toISOString(),
     };
 
