@@ -82,7 +82,7 @@ export const BadgeUnlockCelebration: React.FC<BadgeUnlockCelebrationProps> = ({
             <div className="space-y-2">
               <div className="text-xs font-semibold text-emerald-300 inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Lencana Petualangan Terbuka · {totalCompleted}/8 Selesai</span>
+                <span>Lencana Petualangan Terbuka · {totalCompleted}/{LEARNING_STAGES.length} Selesai</span>
               </div>
               <h3 id="badge-unlock-title" className="text-2xl font-bold text-white">
                 {badgeName}

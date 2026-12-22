@@ -514,8 +514,8 @@ export const CharacterStudioSection: React.FC<CharacterStudioSectionProps> = ({
           <div>
             <div className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
               {initialFocus === 'character_design'
-                ? 'Pos 3 · Bengkel Desain Karakter (Gemini Canvas)'
-                : 'Pos 2 · Gerbang Pantai Boom · Selfie to Superhero (Gemini Gambar)'}
+                ? 'Pos 4 · Bengkel Desain Karakter (Gemini Canvas)'
+                : 'Pos 3 · Gerbang Pantai Boom · Selfie to Superhero (Gemini Gambar)'}
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Studio Prompt: Selfie to Superhero &amp; Desain Karakter 3D

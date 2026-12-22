@@ -12,6 +12,7 @@ export type CharacterImagination =
 
 export type LearningStageId =
   | 'diagnosis'
+  | 'flipbook_muslim'
   | 'selfie_superhero'
   | 'character_design'
   | 'storyboard'

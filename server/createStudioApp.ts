@@ -801,6 +801,9 @@ export function createStudioApp() {
       db.PROGRES_BELAJAR.find((p) => p.participantId === participantId) ||
       getDefaultProgress(participantId);
     if (!prog.tahapSelesai.includes('diagnosis')) prog.tahapSelesai.push('diagnosis');
+    if (prog.materiSelesai.includes('sumarli') && !prog.tahapSelesai.includes('flipbook_muslim')) {
+      prog.tahapSelesai.push('flipbook_muslim');
+    }
     prog.waktuUpdate = new Date().toISOString();
     if (!db.PROGRES_BELAJAR.some((p) => p.participantId === participantId)) db.PROGRES_BELAJAR.push(prog);
 
@@ -1196,11 +1199,22 @@ export function createStudioApp() {
       return;
     }
 
+    const nextMateriSelesai = Array.isArray(body.materiSelesai)
+      ? body.materiSelesai
+      : existing.materiSelesai;
+    const baseTahapSelesai = Array.isArray(body.tahapSelesai)
+      ? body.tahapSelesai
+      : existing.tahapSelesai;
+    const nextTahapSelesai: LearningStageId[] =
+      nextMateriSelesai.includes('sumarli') && baseTahapSelesai.includes('diagnosis')
+        ? (Array.from(new Set([...baseTahapSelesai, 'flipbook_muslim'])) as LearningStageId[])
+        : baseTahapSelesai;
+
     const updated: LearningProgressRecord = {
       participantId,
-      materiSelesai: Array.isArray(body.materiSelesai) ? body.materiSelesai : existing.materiSelesai,
+      materiSelesai: nextMateriSelesai,
       skorKuisMateri: body.skorKuisMateri ? body.skorKuisMateri : existing.skorKuisMateri,
-      tahapSelesai: Array.isArray(body.tahapSelesai) ? body.tahapSelesai : existing.tahapSelesai,
+      tahapSelesai: nextTahapSelesai,
       videoConfig: body.videoConfig ? body.videoConfig : existing.videoConfig,
       presentasiConfig: body.presentasiConfig ? body.presentasiConfig : existing.presentasiConfig,
       sumarliMoralValue:

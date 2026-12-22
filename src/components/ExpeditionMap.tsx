@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
+  BookOpen,
   CheckCircle2,
   Clapperboard,
   ClipboardCheck,
@@ -41,6 +42,7 @@ interface ExpeditionMapProps {
 
 const STAGE_ICONS: Record<LearningStageId, React.ComponentType<{ className?: string }>> = {
   diagnosis: ClipboardCheck,
+  flipbook_muslim: BookOpen,
   selfie_superhero: Sparkles,
   character_design: Palette,
   storyboard: Clapperboard,
@@ -55,61 +57,109 @@ const STAGE_LANDMARKS: Record<
   { pos: string; terrain: string; lore: string }
 > = {
   diagnosis: {
-    pos: 'Pos 1 · Basecamp Diagnosis',
+    pos: 'Pos 1 · Basecamp',
     terrain: 'Gerbang Awal Banyuwangi',
     lore: 'Ukur kemampuan awal & pilih minat kreasimu sebelum berangkat berpetualang.',
   },
+  flipbook_muslim: {
+    pos: 'Pos 2 · Taman Hikmah',
+    terrain: 'Sesi Pagi Pak Sumarli',
+    lore: 'Rakit prompt Flipbook 3D kisah teladan tokoh Muslim & doa Ramadhan di Gemini /canvas.',
+  },
   selfie_superhero: {
-    pos: 'Pos 2 · Gerbang Pantai Boom',
+    pos: 'Pos 3 · Pantai Boom',
     terrain: 'Pesisir Lentera Timur',
     lore: 'Racik prompt tokoh pahlawan santun 3D untuk dijalankan di Gemini.',
   },
   character_design: {
-    pos: 'Pos 3 · Bengkel Tokoh 3D',
+    pos: 'Pos 4 · Bengkel Tokoh',
     terrain: 'Kawah Kreatif Ijen',
     lore: 'Kunci kostum, 3 warna inti, dan kalimat kunci tokohmu agar konsisten.',
   },
   storyboard: {
-    pos: 'Pos 4 · Lembah Cerita',
+    pos: 'Pos 5 · Lembah Cerita',
     terrain: 'Hutan Ide Alas Purwo',
-    lore: 'Susun petualangan 5 adegan penuh nilai kebaikan bersama tokoh utamamu.',
+    lore: 'Susun petualangan 5 adegan atau kisah teladan penuh nilai kebaikan bersama tokoh utamamu.',
   },
   google_flow: {
-    pos: 'Pos 5 · Menara Google Flow',
+    pos: 'Pos 6 · Menara Flow',
     terrain: 'Bukit Animasi Hari 2',
     lore: 'Ubah gambar dan prompt adegan menjadi klip video bergerak dengan kamera sinematik.',
   },
   video_editing: {
-    pos: 'Pos 6 · Ruang Editing Klip',
+    pos: 'Pos 7 · Ruang Editing',
     terrain: 'Studio Timeline Savana',
     lore: 'Rangkai 5 klip video, narasi suara, subtitel, dan musik latar yang harmonis.',
   },
   presentasi: {
-    pos: 'Pos 7 · Panggung Layar Tancap',
+    pos: 'Pos 8 · Panggung Karya',
     terrain: 'Alun-Alun Blambangan',
     lore: 'Siapkan skrip presentasi 2 menit untuk memamerkan film animasi karyamu.',
   },
   evaluasi: {
-    pos: 'Pos 8 · Puncak Wisuda',
+    pos: 'Pos 9 · Puncak Wisuda',
     terrain: 'Mercusuar Sutradara Muda',
     lore: 'Tuntaskan posttest & refleksi perjalanan untuk menyandang gelar Sutradara Utama.',
   },
 };
 
-// Coordinates on a 1000x520 parchment map canvas (Pos 1-4 top ridge left->right, Pos 5-8 southern islands right->left)
+const STAGE_GUIDE_MESSAGES: Record<
+  LearningStageId,
+  { traveling: string; arrived: string }
+> = {
+  diagnosis: {
+    traveling: 'Menuju Basecamp untuk membuka paspormu!',
+    arrived: 'Ayo mulai dari Basecamp! Sahkan paspormu dulu ya.',
+  },
+  flipbook_muslim: {
+    traveling: 'Menuju Taman Hikmah untuk Flipbook Tokoh Muslim!',
+    arrived: 'Waktunya bikin Flipbook tokoh teladan di Gemini /canvas!',
+  },
+  selfie_superhero: {
+    traveling: 'Berangkat ke Pantai Boom! Siapkan imajinasimu!',
+    arrived: 'Halo dari Pantai Boom! Waktunya bikin hero 3D.',
+  },
+  character_design: {
+    traveling: 'Mendaki ke Bengkel Tokoh 3D di Kawah Ijen!',
+    arrived: 'Kunci kostum & warna khas tokohmu di sini ya!',
+  },
+  storyboard: {
+    traveling: 'Menuju Lembah Cerita Alas Purwo!',
+    arrived: 'Rangkai 5 adegan seru penuh pesan kebaikan!',
+  },
+  google_flow: {
+    traveling: 'Berlayar menyeberangi Selat Banyuwangi ke Menara Flow!',
+    arrived: 'Siap menghidupkan film di Menara Google Flow!',
+  },
+  video_editing: {
+    traveling: 'Meluncur ke Ruang Editing Savana!',
+    arrived: 'Saatnya merangkai klip, suara & musik film!',
+  },
+  presentasi: {
+    traveling: 'Menuju Panggung Karya Alun-Alun Blambangan!',
+    arrived: 'Tunjukkan film kerenmu dengan penuh percaya diri!',
+  },
+  evaluasi: {
+    traveling: 'Sedikit lagi sampai di Puncak Wisuda!',
+    arrived: 'Langkah terakhir menuju gelar Sutradara Utama!',
+  },
+};
+
+// Coordinates on a 1000x520 parchment map canvas (Pos 1-5 top ridge left->right, Pos 6-9 southern islands right->left)
 const MAP_COORDS: Record<LearningStageId, { x: number; y: number; xPct: string; yPct: string }> = {
-  diagnosis: { x: 145, y: 135, xPct: '14.5%', yPct: '26%' },
-  selfie_superhero: { x: 380, y: 95, xPct: '38%', yPct: '18.3%' },
-  character_design: { x: 620, y: 140, xPct: '62%', yPct: '26.9%' },
-  storyboard: { x: 855, y: 100, xPct: '85.5%', yPct: '19.2%' },
-  google_flow: { x: 855, y: 365, xPct: '85.5%', yPct: '70.2%' },
+  diagnosis: { x: 112, y: 138, xPct: '11.2%', yPct: '26.5%' },
+  flipbook_muslim: { x: 306, y: 88, xPct: '30.6%', yPct: '16.9%' },
+  selfie_superhero: { x: 500, y: 142, xPct: '50%', yPct: '27.3%' },
+  character_design: { x: 694, y: 88, xPct: '69.4%', yPct: '16.9%' },
+  storyboard: { x: 888, y: 134, xPct: '88.8%', yPct: '25.8%' },
+  google_flow: { x: 855, y: 368, xPct: '85.5%', yPct: '70.8%' },
   video_editing: { x: 620, y: 405, xPct: '62%', yPct: '77.9%' },
-  presentasi: { x: 380, y: 360, xPct: '38%', yPct: '69.2%' },
-  evaluasi: { x: 145, y: 395, xPct: '14.5%', yPct: '76%' },
+  presentasi: { x: 380, y: 362, xPct: '38%', yPct: '69.6%' },
+  evaluasi: { x: 145, y: 396, xPct: '14.5%', yPct: '76.2%' },
 };
 
 const FULL_ROUTE_PATH =
-  'M 145 135 C 235 78, 295 85, 380 95 C 465 105, 535 150, 620 140 C 705 130, 785 85, 855 100 C 940 118, 945 335, 855 365 C 775 392, 705 415, 620 405 C 535 395, 465 350, 380 360 C 295 370, 225 410, 145 395';
+  'M 112 138 C 176 80, 240 78, 306 88 C 372 98, 434 150, 500 142 C 566 134, 628 80, 694 88 C 760 96, 822 146, 888 134 C 952 162, 945 335, 855 368 C 775 395, 705 415, 620 405 C 535 395, 465 352, 380 362 C 295 372, 225 410, 145 396';
 
 interface RouteSegment {
   p0: [number, number];
@@ -119,15 +169,16 @@ interface RouteSegment {
   vehicle: 'walker' | 'boat';
 }
 
-// 7 cubic Bezier segments matching FULL_ROUTE_PATH (Seg 3 crosses Selat Banyuwangi by boat)
+// 8 cubic Bezier segments matching FULL_ROUTE_PATH (Seg 4 crosses Selat Banyuwangi by boat)
 const ROUTE_SEGMENTS: RouteSegment[] = [
-  { p0: [145, 135], p1: [235, 78], p2: [295, 85], p3: [380, 95], vehicle: 'walker' },
-  { p0: [380, 95], p1: [465, 105], p2: [535, 150], p3: [620, 140], vehicle: 'walker' },
-  { p0: [620, 140], p1: [705, 130], p2: [785, 85], p3: [855, 100], vehicle: 'walker' },
-  { p0: [855, 100], p1: [940, 118], p2: [945, 335], p3: [855, 365], vehicle: 'boat' },
-  { p0: [855, 365], p1: [775, 392], p2: [705, 415], p3: [620, 405], vehicle: 'walker' },
-  { p0: [620, 405], p1: [535, 395], p2: [465, 350], p3: [380, 360], vehicle: 'walker' },
-  { p0: [380, 360], p1: [295, 370], p2: [225, 410], p3: [145, 395], vehicle: 'walker' },
+  { p0: [112, 138], p1: [176, 80], p2: [240, 78], p3: [306, 88], vehicle: 'walker' },
+  { p0: [306, 88], p1: [372, 98], p2: [434, 150], p3: [500, 142], vehicle: 'walker' },
+  { p0: [500, 142], p1: [566, 134], p2: [628, 80], p3: [694, 88], vehicle: 'walker' },
+  { p0: [694, 88], p1: [760, 96], p2: [822, 146], p3: [888, 134], vehicle: 'walker' },
+  { p0: [888, 134], p1: [952, 162], p2: [945, 335], p3: [855, 368], vehicle: 'boat' },
+  { p0: [855, 368], p1: [775, 395], p2: [705, 415], p3: [620, 405], vehicle: 'walker' },
+  { p0: [620, 405], p1: [535, 395], p2: [465, 352], p3: [380, 362], vehicle: 'walker' },
+  { p0: [380, 362], p1: [295, 372], p2: [225, 410], p3: [145, 396], vehicle: 'walker' },
 ];
 
 function evalRouteAtProgress(progressIndex: number): {
@@ -208,10 +259,12 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
   const [travelFloat, setTravelFloat] = useState<number>(targetStageIndex);
   const [isMoving, setIsMoving] = useState<boolean>(false);
   const [replayNonce, setReplayNonce] = useState<number>(0);
+  const [bubbleDismissedFor, setBubbleDismissedFor] = useState<string>('');
 
   useEffect(() => {
     setInspectedStageId(nextStage.id);
     setLockedNoticeStage(null);
+    setBubbleDismissedFor('');
   }, [nextStage.id]);
 
   // Trigger curved-path walking/boat animation when advancing from a previous Pos (e.g. Pos 1 -> Pos 2) or replaying
@@ -297,6 +350,19 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
     const nextIdx = Math.min(stages.length - 1, Math.ceil(travelFloat));
     return stages[nextIdx] || nextStage;
   }, [nextStage, stages, travelFloat]);
+
+  const allCompleted = completedStages.length >= stages.length;
+  const currentBubbleKey = `${nextStage.id}_${allCompleted ? 'done' : 'active'}`;
+  const guideBubbleText = useMemo(() => {
+    if (isMoving) {
+      return STAGE_GUIDE_MESSAGES[activeTravelTarget.id].traveling;
+    }
+    if (allCompleted) {
+      return 'Yeay! Semua 9 pos tuntas, Sutradara Muda!';
+    }
+    return STAGE_GUIDE_MESSAGES[nextStage.id].arrived;
+  }, [activeTravelTarget.id, allCompleted, isMoving, nextStage.id]);
+  const showGuideBubble = isMoving || bubbleDismissedFor !== currentBubbleKey;
 
   const inspectedLandmark = STAGE_LANDMARKS[inspectedStage.id];
   const inspectedDone = completedStages.includes(inspectedStage.id);
@@ -455,20 +521,30 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               </motion.g>
             </motion.g>
 
-            {/* Cartographer Strait Banner Label */}
-            <g opacity="0.82">
+            {/* Cartographer Strait Banner Label with Clean Parchment Ribbon */}
+            <g>
+              <rect
+                x="292"
+                y="238"
+                width="416"
+                height="24"
+                rx="12"
+                fill="rgba(248,236,210,0.9)"
+                stroke="rgba(120,72,30,0.45)"
+                strokeWidth="1.2"
+              />
               <text
                 x="500"
                 y="254"
                 textAnchor="middle"
                 fill="#3E240C"
-                fontSize="10.5"
+                fontSize="10.2"
                 fontFamily="serif"
                 fontStyle="italic"
                 fontWeight="bold"
-                letterSpacing="2.2"
+                letterSpacing="1.9"
               >
-                SELAT BANYUWANGI · HARI I (POS 1–4) ✦ HARI II (POS 5–8)
+                SELAT BANYUWANGI · HARI I (1→5) ✦ HARI II (6→9)
               </text>
             </g>
 
@@ -506,6 +582,41 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               opacity={0.85}
             />
 
+            {/* Directional Route Chevrons (shows Hari I left→right, curve down, Hari II right→left) */}
+            {[
+              { x: 208, y: 92, deg: -16 },
+              { x: 403, y: 121, deg: 18 },
+              { x: 597, y: 112, deg: -18 },
+              { x: 791, y: 118, deg: 14 },
+              { x: 932, y: 245, deg: 94 },
+              { x: 742, y: 394, deg: 170 },
+              { x: 502, y: 382, deg: -166 },
+              { x: 262, y: 380, deg: 172 },
+            ].map((arrow, idx) => (
+              <g
+                key={idx}
+                transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.deg})`}
+                opacity={0.92}
+              >
+                <path
+                  d="M -6 -5 L 4 0 L -6 5"
+                  fill="none"
+                  stroke="#FFFBEB"
+                  strokeWidth="3.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M -6 -5 L 4 0 L -6 5"
+                  fill="none"
+                  stroke="#78350F"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            ))}
+
             {/* Swaying Ramadhan Paper Lantern on Right Margin */}
             <motion.g
               animate={{ y: [0, -3, 0], opacity: [0.85, 1, 0.85] }}
@@ -518,14 +629,14 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             </motion.g>
           </svg>
 
-          {/* Animated Sepia Brass Compass Rose (Center-Left Watermark) */}
+          {/* Animated Sepia Brass Compass Rose (Center-Left Watermark, tucked cleanly inside border) */}
           <motion.div
             aria-hidden="true"
             animate={{ rotate: [0, 8, -5, 0] }}
             transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute left-6 top-1/2 -translate-y-1/2 pointer-events-none text-[#5C3418]/45"
+            className="absolute left-12 top-1/2 -translate-y-1/2 pointer-events-none text-[#5C3418]/45"
           >
-            <Compass className="w-14 h-14" />
+            <Compass className="w-12 h-12" />
           </motion.div>
 
           {/* Subtle Drifting Parchment Cloud Shadows */}
@@ -545,7 +656,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
           {/* Red Wax Seal Cartographer Stamp (Bottom Right Corner inside Parchment) */}
           <div
             aria-hidden="true"
-            className="hidden lg:flex absolute bottom-3 right-4 z-10 w-12 h-12 rounded-full bg-gradient-to-br from-rose-700 to-red-900 border-2 border-red-950/60 shadow-md items-center justify-center text-amber-200 pointer-events-none rotate-12 opacity-85"
+            className="hidden lg:flex absolute bottom-5 right-6 z-10 w-11 h-11 rounded-full bg-gradient-to-br from-rose-700 to-red-900 border-2 border-red-950/60 shadow-md items-center justify-center text-amber-200 pointer-events-none rotate-12 opacity-90"
           >
             <Award className="w-5 h-5" />
           </div>
@@ -557,24 +668,168 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             const armDeg = isMoving ? -stridePhase * 24 : 0;
             const bounceY = isMoving ? -Math.abs(stridePhase) * 4.5 : 0;
 
+            const rawFirst = (studentDisplayName || '').trim().split(' ')[0];
+            const friendlyLabel =
+              activeCharacter?.namaKarakter ||
+              (!rawFirst || rawFirst.toLowerCase() === 'calon' ? 'Penjelajah' : rawFirst);
+
+            // Fixed pixel offsets from the Pos center (pin sits at y ≈ -38px, bottom of pin ≈ -14px, side edge ±24px)
+            // so the explorer ALWAYS stands snug beside the active Pos pin regardless of name/tag length.
+            const REST_ANCHORS: Record<
+              LearningStageId,
+              {
+                dx: number;
+                dy: number;
+                tagClass: string;
+                bubbleClass: string;
+                tailClass: string;
+              }
+            > = {
+              diagnosis: {
+                dx: 48,
+                dy: -14,
+                tagClass: 'bottom-full mb-1 left-1/2 -translate-x-1/2',
+                bubbleClass: 'top-[calc(100%+76px)] -left-20',
+                tailClass: '-top-[5px] left-24 border-l border-t',
+              },
+              flipbook_muslim: {
+                dx: 48,
+                dy: -14,
+                tagClass: 'left-full ml-1.5 top-1/2 -translate-y-1/2',
+                bubbleClass: 'top-[calc(100%+78px)] -left-[132px]',
+                tailClass: '-top-[5px] right-12 border-l border-t',
+              },
+              selfie_superhero: {
+                dx: 48,
+                dy: -14,
+                tagClass: 'left-full ml-1.5 top-1/2 -translate-y-1/2',
+                bubbleClass: 'bottom-[calc(100%+14px)] -left-24',
+                tailClass: '-bottom-[5px] left-28 border-r border-b',
+              },
+              character_design: {
+                dx: -48,
+                dy: -14,
+                tagClass: 'right-full mr-1.5 top-1/2 -translate-y-1/2',
+                bubbleClass: 'top-[calc(100%+78px)] -right-[132px]',
+                tailClass: '-top-[5px] left-12 border-l border-t',
+              },
+              storyboard: {
+                dx: -48,
+                dy: -14,
+                tagClass: 'bottom-full mb-1 left-1/2 -translate-x-1/2',
+                bubbleClass: 'top-[calc(100%+76px)] -right-16',
+                tailClass: '-top-[5px] right-16 border-l border-t',
+              },
+              google_flow: {
+                dx: -48,
+                dy: -14,
+                tagClass: 'bottom-full mb-1 left-1/2 -translate-x-1/2',
+                bubbleClass: 'bottom-[calc(100%+30px)] -right-6',
+                tailClass: '-bottom-[5px] right-10 border-r border-b',
+              },
+              video_editing: {
+                dx: 48,
+                dy: -14,
+                tagClass: 'bottom-full mb-1 left-1/2 -translate-x-1/2',
+                bubbleClass: 'bottom-[calc(100%+30px)] -left-28',
+                tailClass: '-bottom-[5px] right-14 border-r border-b',
+              },
+              presentasi: {
+                dx: -48,
+                dy: -14,
+                tagClass: 'bottom-full mb-1 left-1/2 -translate-x-1/2',
+                bubbleClass: 'bottom-[calc(100%+28px)] -left-6',
+                tailClass: '-bottom-[5px] left-10 border-r border-b',
+              },
+              evaluasi: {
+                dx: 48,
+                dy: -14,
+                tagClass: 'bottom-full mb-1 left-1/2 -translate-x-1/2',
+                bubbleClass: 'bottom-[calc(100%+30px)] -left-16',
+                tailClass: '-bottom-[5px] left-20 border-r border-b',
+              },
+            };
+
+            const restAnchor = REST_ANCHORS[nextStage.id];
+            const anchorTransform = isMoving
+              ? 'translate(0px, 0px)'
+              : `translate(${restAnchor.dx}px, ${restAnchor.dy}px)`;
+
+            const statusTagClass = isMoving
+              ? 'bottom-full mb-1 left-1/2 -translate-x-1/2'
+              : restAnchor.tagClass;
+
+            const bubblePlacementClass = isMoving
+              ? explorerPose.y < 165
+                ? 'left-1/2 -translate-x-1/2 top-full mt-2'
+                : 'left-1/2 -translate-x-1/2 bottom-full mb-8'
+              : restAnchor.bubbleClass;
+
+            const tailPlacementClass = isMoving
+              ? explorerPose.y < 165
+                ? 'left-1/2 -translate-x-1/2 -top-[5px] border-l border-t'
+                : 'left-1/2 -translate-x-1/2 -bottom-[5px] border-r border-b'
+              : restAnchor.tailClass;
+
             return (
               <div
-                aria-hidden="true"
                 style={{
                   left: explorerPose.xPct,
                   top: explorerPose.yPct,
+                  transform: anchorTransform,
                 }}
-                className="absolute -translate-x-1/2 -translate-y-[84%] z-30 pointer-events-none will-change-[left,top]"
+                className="absolute w-0 h-0 z-30 pointer-events-none will-change-[left,top,transform] transition-transform duration-300"
               >
-                <div className="flex flex-col items-center">
-                  {/* Status Tag */}
-                  <div className="mb-1 px-2.5 py-0.5 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-xs font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5">
+                {/* Fixed-size sprite container whose bottom-center sits exactly on the 0×0 anchor point */}
+                <div className="relative w-10 h-11 -translate-x-1/2 -translate-y-full flex items-end justify-center">
+                  {/* Guide Speech Bubble (floating gently in guaranteed open space around explorer) */}
+                  {showGuideBubble && (
+                    <motion.div
+                      key={`${currentBubbleKey}_${isMoving ? 'move' : 'idle'}_${replayNonce}`}
+                      initial={{ opacity: 0, scale: 0.85, y: 6 }}
+                      animate={{ opacity: 1, scale: 1, y: isMoving ? 0 : [0, -3, 0] }}
+                      transition={{
+                        opacity: { duration: 0.25 },
+                        scale: { type: 'spring', stiffness: 360, damping: 22 },
+                        y: isMoving
+                          ? { duration: 0.2 }
+                          : { duration: 3.2, repeat: Infinity, ease: 'easeInOut' },
+                      }}
+                      className={`pointer-events-auto absolute ${bubblePlacementClass} w-[188px] lg:w-[205px] rounded-2xl bg-[#FFFBEB]/95 border border-[#B45309]/75 px-3 py-2 shadow-[0_10px_24px_rgba(44,24,16,0.3)] text-[#29170B] z-40`}
+                    >
+                      <div className="flex items-start gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <p className="text-[11px] lg:text-xs font-bold leading-snug">
+                          {guideBubbleText}
+                        </p>
+                        {!isMoving && (
+                          <button
+                            type="button"
+                            onClick={() => setBubbleDismissedFor(currentBubbleKey)}
+                            aria-label="Tutup pesan pemandu"
+                            className="ml-auto -mr-1 -mt-0.5 px-1 text-xs font-bold text-[#92400E]/70 hover:text-[#451A03] cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={`w-2.5 h-2.5 rotate-45 bg-[#FFFBEB] border-[#B45309]/75 absolute ${tailPlacementClass}`}
+                      />
+                    </motion.div>
+                  )}
+
+                  {/* Status Tag (decoupled from anchor width so sprite never drifts) */}
+                  <div
+                    className={`absolute ${statusTagClass} px-2 py-0.5 rounded-lg bg-[#2C1810]/95 border border-amber-400 text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-lg flex items-center gap-1.5 z-30`}
+                  >
                     <span
                       className="w-2 h-2 rounded-full shrink-0 border border-white/60"
                       style={{ backgroundColor: explorerColor }}
                     />
                     <span>
-                      {activeCharacter?.namaKarakter || studentDisplayName.split(' ')[0]} ·{' '}
+                      {friendlyLabel} ·{' '}
                       {isMoving
                         ? explorerPose.vehicle === 'boat'
                           ? `Berlayar ke Pos ${activeTravelTarget.nomor}...`
@@ -733,7 +988,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             );
           })()}
 
-          {/* 8 Interactive Wax-Seal & Parchment Note Checkpoints */}
+          {/* 9 Interactive Wax-Seal & Parchment Note Checkpoints */}
           {stages.map((stage, stageIdx) => {
             const coord = MAP_COORDS[stage.id];
             const done = completedStages.includes(stage.id);
@@ -808,7 +1063,11 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
 
                   {/* Crisp Warm Parchment Label Plaque with High-Contrast Espresso Ink */}
                   <div
-                    className={`mt-2 w-[158px] lg:w-[204px] px-3 py-2.5 rounded-xl border backdrop-blur-sm text-center shadow-[0_6px_16px_rgba(44,24,16,0.22)] transition-colors ${
+                    className={`mt-2 ${
+                      stage.hari === 'Hari 1'
+                        ? 'w-[146px] lg:w-[170px] px-2.5 py-2'
+                        : 'w-[166px] lg:w-[218px] px-3 py-2.5'
+                    } rounded-xl border backdrop-blur-sm text-center shadow-[0_6px_16px_rgba(44,24,16,0.22)] transition-colors ${
                       done
                         ? 'bg-[#ECFDF5]/95 border-emerald-700/60'
                         : isNext
@@ -879,7 +1138,10 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
             {targetStageIndex > 0 && (
               <button
                 type="button"
-                onClick={() => setReplayNonce((n) => n + 1)}
+                onClick={() => {
+                  setBubbleDismissedFor('');
+                  setReplayNonce((n) => n + 1);
+                }}
                 disabled={isMoving}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5C3418] text-amber-100 text-xs font-bold hover:bg-[#3B2313] disabled:opacity-60 transition-colors cursor-pointer"
               >
@@ -888,7 +1150,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               </button>
             )}
             <div className="font-mono font-semibold text-xs text-[#5C3418]">
-              Wajib berurutan: Pos 01 → Pos 08
+              Wajib berurutan: Pos 01 → Pos 09
             </div>
           </div>
         </div>
@@ -896,6 +1158,22 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
 
       {/* MOBILE PARCHMENT PAPER WINDING TRAIL MAP (< md) */}
       <div className="md:hidden relative rounded-2xl p-4 pl-8 space-y-3 border-2 border-[#8C5E34]/60 bg-gradient-to-b from-[#EFE1C4] via-[#E5D1A7] to-[#D8BF8E] shadow-lg">
+        {/* Mobile Guide Speech Bubble */}
+        <motion.div
+          key={`mobile-guide-${currentBubbleKey}`}
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl bg-[#FFFBEB]/95 border border-[#B45309]/70 px-3.5 py-2.5 shadow-sm flex items-start gap-2.5 text-[#29170B]"
+        >
+          <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <div className="text-[11px] font-mono font-bold text-[#92400E] uppercase tracking-wide">
+              Pesan Pemandu · Pos {nextStage.nomor}
+            </div>
+            <p className="text-xs font-bold leading-snug mt-0.5">{guideBubbleText}</p>
+          </div>
+        </motion.div>
+
         <div
           aria-hidden="true"
           className="absolute left-5 top-6 bottom-6 w-0.5 bg-[#8C5E34]/35"

@@ -7,16 +7,19 @@ import type {
   ParticipantRecord,
 } from '../types/studio.ts';
 
+import { LEARNING_STAGES } from '../data/curriculum.ts';
+
 interface DirectorPassportBarProps {
   participant: ParticipantRecord | null;
   diagnosis: DiagnosisRecord | null;
   character: CharacterRecord | null;
   completedStages: LearningStageId[];
+  onOpenPassport?: () => void;
 }
 
 function getAdventureTitle(completedCount: number): string {
-  if (completedCount >= 8) return 'Sutradara Utama Ramadhan';
-  if (completedCount >= 5) return 'Kreator Film Petualang';
+  if (completedCount >= 9) return 'Sutradara Utama Ramadhan';
+  if (completedCount >= 6) return 'Kreator Film Petualang';
   if (completedCount >= 2) return 'Peracik Pahlawan Muda';
   return 'Penjelajah Pemula';
 }
@@ -26,6 +29,7 @@ export const DirectorPassportBar: React.FC<DirectorPassportBarProps> = ({
   diagnosis,
   character,
   completedStages,
+  onOpenPassport,
 }) => {
   const [copiedAnchor, setCopiedAnchor] = useState(false);
 
@@ -98,10 +102,21 @@ export const DirectorPassportBar: React.FC<DirectorPassportBarProps> = ({
               <span>{copiedAnchor ? 'Kunci Tokoh Tersalin' : 'Salin Kunci Tokoh'}</span>
             </button>
           )}
-          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300 tabular-nums whitespace-nowrap">
-            <Award className="w-3.5 h-3.5" />
-            <span>{completedStages.length}/8 Lencana</span>
-          </span>
+          {onOpenPassport ? (
+            <button
+              type="button"
+              onClick={onOpenPassport}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-200 hover:bg-amber-400/25 font-semibold tabular-nums whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <Award className="w-3.5 h-3.5 text-amber-300" />
+              <span>Buku Paspor · {completedStages.length}/{LEARNING_STAGES.length}</span>
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300 tabular-nums whitespace-nowrap">
+              <Award className="w-3.5 h-3.5" />
+              <span>{completedStages.length}/{LEARNING_STAGES.length} Lencana</span>
+            </span>
+          )}
         </div>
       </div>
     </div>

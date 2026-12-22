@@ -10,6 +10,8 @@ import {
   SPEAKER_PROMPT_LABS,
   buildSumarliFlipbookPrompt,
   buildSumarliPageImagePrompts,
+  getNextUnlockedStage,
+  isStageUnlocked,
   type AgeLevelId,
   type IslamicHeroPreset,
   type MangaStyleId,
@@ -19,6 +21,8 @@ import {
 interface SpeakerMaterialsSectionProps {
   participant: ParticipantRecord | null;
   progress: LearningProgressRecord | null;
+  initialSpeakerId?: SpeakerId;
+  stageMode?: boolean;
   onProgressUpdated: (updated: LearningProgressRecord) => void;
   onNavigateStageWithPrompt: (stage: LearningStageId, promptText: string) => void;
 }
@@ -26,10 +30,12 @@ interface SpeakerMaterialsSectionProps {
 export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = ({
   participant,
   progress,
+  initialSpeakerId = 'sumarli',
+  stageMode = false,
   onProgressUpdated,
   onNavigateStageWithPrompt,
 }) => {
-  const [selectedId, setSelectedId] = useState<SpeakerId>('sumarli');
+  const [selectedId, setSelectedId] = useState<SpeakerId>(initialSpeakerId);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [checkedActivities, setCheckedActivities] = useState<Record<string, boolean>>({});
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -37,10 +43,18 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
   const [saving, setSaving] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
 
+  useEffect(() => {
+    setSelectedId(initialSpeakerId);
+    setFeedbackMsg('');
+  }, [initialSpeakerId, stageMode]);
+
   const mod = SPEAKER_MODULES.find((m) => m.id === selectedId) || SPEAKER_MODULES[0];
   const lab = SPEAKER_PROMPT_LABS[selectedId];
   const isCompleted = progress?.materiSelesai.includes(mod.id) ?? false;
   const savedScore = progress?.skorKuisMateri?.[mod.id];
+  const completedStageIds = progress?.tahapSelesai || [];
+  const isStoryboardUnlocked = isStageUnlocked('storyboard', completedStageIds);
+  const nextMapStage = getNextUnlockedStage(completedStageIds);
 
   const [varValues, setVarValues] = useState<Record<string, string>>({});
   const [customLabPrompt, setCustomLabPrompt] = useState<string>('');
@@ -135,6 +149,10 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
     try {
       const nextMateri = Array.from(new Set([...(progress?.materiSelesai || []), 'sumarli'])) as SpeakerId[];
       const nextScores = { ...(progress?.skorKuisMateri || {}), sumarli: progress?.skorKuisMateri?.sumarli ?? 100 };
+      const diagnosisDone = Boolean(progress?.tahapSelesai?.includes('diagnosis'));
+      const nextStages = diagnosisDone
+        ? (Array.from(new Set([...(progress?.tahapSelesai || []), 'flipbook_muslim'])) as LearningStageId[])
+        : undefined;
       const res = await fetch('/api/progress', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -142,6 +160,7 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
           participantId: participant.participantId,
           materiSelesai: nextMateri,
           skorKuisMateri: nextScores,
+          ...(nextStages ? { tahapSelesai: nextStages } : {}),
           sumarliMoralValue: sumarliMoralNote.trim(),
           sumarliFlipbookLink: trimmedLink,
         }),
@@ -150,7 +169,9 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
       if (json.ok) {
         onProgressUpdated(json.progress);
         setFeedbackMsg(
-          trimmedLink || sumarliMoralNote.trim()
+          diagnosisDone
+            ? 'Hebat! Praktik Flipbook & Lencana Pos 02 (Perangkai Hikmah) tersimpan — Pos 03 (Selfie to Superhero) sekarang terbuka!'
+            : trimmedLink || sumarliMoralNote.trim()
             ? 'Hebat! Praktik, moral value, dan tautan Flipbook sudah tersimpan ke progres & dikirim ke Google Sheet.'
             : 'Hebat! Praktik Flipbook Gemini /canvas materi Pak Sumarli sudah tercatat selesai & dikirim ke Google Sheet.'
         );
@@ -429,15 +450,19 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
     <div className="space-y-8">
       <div className="bg-[#0F172A]/90 border border-white/10 rounded-3xl p-6 sm:p-8">
         <div className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
-          Kurikulum Fase B &amp; C · 4 Kakak Pemateri (Masing-masing 90 Menit)
+          {stageMode
+            ? 'Pos 02 · Taman Hikmah · Materi Pak Sumarli (90 Menit)'
+            : 'Kurikulum Fase B & C · 4 Kakak Pemateri (Masing-masing 90 Menit)'}
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-          Materi Belajar &amp; Latihan Mengubah Prompt Sendiri
+          {stageMode
+            ? 'Flipbook Tokoh Muslim & Doa Ramadhan'
+            : 'Materi Belajar & Latihan Mengubah Prompt Sendiri'}
         </h2>
         <p className="text-sm sm:text-base text-slate-200 mt-1.5 max-w-3xl leading-relaxed">
-          Pilih kakak pemateri di bawah ini. Di tiap materi, kamu bisa berlatih mengubah kata di
-          template perintah AI (Selfie to Superhero, Character Design, Storyboard, Google Flow, dan
-          Video Editing) lalu mencobanya langsung di perangkatmu!
+          {stageMode
+            ? 'Rakit prompt Flipbook kisah teladan tokoh Muslim, praktikkan di Gemini Canvas, lalu tandai selesai di bagian bawah untuk meraih lencana Perangkai Hikmah dan membuka Pos 03: Selfie to Superhero.'
+            : 'Pilih kakak pemateri di bawah ini. Di tiap materi, kamu bisa berlatih mengubah kata di template perintah AI (Flipbook Tokoh Muslim, Selfie to Superhero, Character Design, Storyboard, Google Flow, dan Video Editing) lalu mencobanya langsung di perangkatmu!'}
         </p>
 
         {/* Segmented Tab Controls for 4 Speakers */}
@@ -495,6 +520,14 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                 </div>
               )}
             </div>
+
+            {selectedId === 'sumarli' && (
+              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs sm:text-sm text-sky-100 leading-relaxed">
+                <strong className="text-emerald-300">Alur 2 Karya:</strong>{' '}
+                <strong>Karya 1 (Sesi Pagi Pak Sumarli)</strong> adalah Flipbook Kisah Teladan Islam (Manga/Anime di Gemini <span className="font-mono text-sky-200">/canvas</span>).{' '}
+                <strong>Karya 2 (Pos 3–8 Peta Petualangan)</strong> adalah Film Animasi 3D Pixar 5 Adegan bersama Ahmad Andy, Eko Widodo, &amp; Charisma W.
+              </div>
+            )}
 
             <div>
               <h4 className="text-sm font-bold text-white mb-2">Tujuan Pembelajaran</h4>
@@ -591,9 +624,17 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
             </div>
 
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 text-xs sm:text-sm text-amber-100 leading-relaxed">
-              <strong>Cara mudah:</strong> 1) Ganti isi kotak di bawah sesuai idemu (atau klik
-              contoh doa Ramadhan), 2) Lihat kalimat perintah AI berubah otomatis, 3) Salin atau
-              langsung coba di Studio!
+              {selectedId === 'sumarli' ? (
+                <>
+                  <strong>Cara mudah:</strong> 1) Ganti isi kotak di bawah sesuai idemu (atau pilih 1 dari 14 Tokoh Pahlawan Islam / Doa Ramadhan), 2) Lihat kalimat perintah AI berubah otomatis, 3) Salin &amp; jalankan di Gemini <span className="font-mono">/canvas</span>!
+                </>
+              ) : (
+                <>
+                  <strong>Cara mudah:</strong> 1) Ganti isi kotak di bawah sesuai idemu (atau klik
+                  contoh doa Ramadhan), 2) Lihat kalimat perintah AI berubah otomatis, 3) Salin atau
+                  langsung coba di Studio!
+                </>
+              )}
             </div>
 
             {/* 1-Click Ramadhan Prayer & Islamic Hero Prompt Presets */}
@@ -1079,6 +1120,9 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
                     : 'Tandai Materi Pak Sumarli Selesai'}
                 </span>
               </button>
+              <p className="text-xs text-slate-400 leading-relaxed text-center">
+                Tombol ini mencatat pengumpulan Flipbook dan otomatis menuntaskan <strong className="text-slate-200">Pos 02 (Taman Hikmah)</strong> agar <strong className="text-amber-300">Pos 03 (Selfie to Superhero)</strong> terbuka setelah Pos 01 selesai.
+              </p>
             </div>
           ) : (
             <div className="bg-[#0F172A]/90 border border-white/10 rounded-2xl p-6 space-y-5">
@@ -1154,10 +1198,25 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
           {selectedId === 'sumarli' && (
             <button
               type="button"
-              onClick={() => onNavigateStageWithPrompt(lab.targetStage, customLabPrompt)}
+              onClick={() => {
+                if (!isStoryboardUnlocked) {
+                  onNavigateStageWithPrompt(nextMapStage.id, '');
+                  return;
+                }
+                const concisePrompt = selectedHero
+                  ? `Teladan ${selectedHero.nama}: ${selectedHero.konflikCerita}`
+                  : selectedDoa
+                  ? `Kisah ${selectedDoa.judul}: ${selectedDoa.konflikCerita}`
+                  : varValues['Kisah Teladan & Ujian Nyata'] || '';
+                onNavigateStageWithPrompt('storyboard', concisePrompt);
+              }}
               className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400 text-slate-950 text-sm sm:text-base font-bold hover:bg-amber-300 transition-colors cursor-pointer"
             >
-              <span>{lab.tombolStudioLabel}</span>
+              <span>
+                {isStoryboardUnlocked
+                  ? 'Buka Pos 05 · Storyboard 5 Adegan'
+                  : `Lanjut ke Pos ${nextMapStage.nomor} (${nextMapStage.judul})`}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           )}

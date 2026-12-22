@@ -23,6 +23,7 @@ import { FacilitatorDashboard } from './components/FacilitatorDashboard.tsx';
 import { DirectorPassportBar } from './components/DirectorPassportBar.tsx';
 import { BadgeUnlockCelebration } from './components/BadgeUnlockCelebration.tsx';
 import { BasecampLoadingOverlay } from './components/BasecampLoadingOverlay.tsx';
+import { PassportCeremonyModal } from './components/PassportCeremonyModal.tsx';
 import {
   playBasecampPortalSound,
   startAdventureBgm,
@@ -53,6 +54,7 @@ export default function App() {
   const [showBasecampLoader, setShowBasecampLoader] = useState(false);
   const [bgmPlaying, setBgmPlaying] = useState(false);
   const [userMutedBgm, setUserMutedBgm] = useState(false);
+  const [passportBookOpen, setPassportBookOpen] = useState(false);
   const [stageLockNotice, setStageLockNotice] = useState<{
     attemptedStage: LearningStageId;
     requiredStage: LearningStageId;
@@ -499,6 +501,7 @@ export default function App() {
           diagnosis={activeDiagnosis}
           character={activeCharacter}
           completedStages={completedStages}
+          onOpenPassport={() => setPassportBookOpen(true)}
         />
       )}
 
@@ -573,6 +576,7 @@ export default function App() {
                 completedStages={completedStages}
                 onNavigateStage={navigateToStage}
                 onOpenMaterials={() => setView('materials')}
+                onOpenPassport={() => setPassportBookOpen(true)}
               />
             )}
 
@@ -589,8 +593,21 @@ export default function App() {
               <DiagnosisSection
                 participant={activeParticipant}
                 existingDiagnosis={activeDiagnosis}
+                completedStages={completedStages}
                 onSaved={handleDiagnosisSaved}
-                onGoNext={() => navigateToStage('selfie_superhero')}
+                onGoNext={() => navigateToStage('flipbook_muslim')}
+                onNavigateStage={navigateToStage}
+              />
+            )}
+
+            {view === 'stage' && activeStage === 'flipbook_muslim' && (
+              <SpeakerMaterialsSection
+                participant={activeParticipant}
+                progress={activeProgress}
+                initialSpeakerId="sumarli"
+                stageMode
+                onProgressUpdated={handleProgressUpdated}
+                onNavigateStageWithPrompt={handleNavigateStageWithPrompt}
               />
             )}
 
@@ -695,6 +712,17 @@ export default function App() {
         bgmPlaying={bgmPlaying}
         onToggleBgm={handleToggleBgm}
         onFinish={handleFinishBasecampLoader}
+      />
+
+      <PassportCeremonyModal
+        open={passportBookOpen}
+        mode="book"
+        diagnosis={activeDiagnosis}
+        completedStages={completedStages}
+        fallbackName={activeDiagnosis?.namaSiswa || activeParticipant?.nama || 'Penjelajah'}
+        fallbackSchool={activeDiagnosis?.asalSekolah || activeParticipant?.sekolah || 'Banyuwangi'}
+        onClose={() => setPassportBookOpen(false)}
+        onNavigateStage={navigateToStage}
       />
     </div>
     </MotionConfig>

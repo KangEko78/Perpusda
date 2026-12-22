@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  BookOpen,
   CalendarDays,
   Compass,
   ShieldCheck,
@@ -20,8 +21,8 @@ import { ExpeditionMap } from './ExpeditionMap.tsx';
 import { DispusipLogo } from './DispusipLogo.tsx';
 
 function getAdventureRank(completedCount: number): string {
-  if (completedCount >= 8) return 'Sutradara Utama Ramadhan';
-  if (completedCount >= 5) return 'Kreator Film Petualang';
+  if (completedCount >= 9) return 'Sutradara Utama Ramadhan';
+  if (completedCount >= 6) return 'Kreator Film Petualang';
   if (completedCount >= 2) return 'Peracik Pahlawan Muda';
   return 'Penjelajah Pemula';
 }
@@ -35,6 +36,7 @@ interface HeroHomeProps {
   completedStages: LearningStageId[];
   onNavigateStage: (stage: LearningStageId) => void;
   onOpenMaterials?: () => void;
+  onOpenPassport?: () => void;
 }
 
 export const HeroHome: React.FC<HeroHomeProps> = ({
@@ -45,6 +47,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
   activeStoryboard,
   completedStages,
   onNavigateStage,
+  onOpenPassport,
 }) => {
   const [heroImgError, setHeroImgError] = useState(false);
   const [dayFilter, setDayFilter] = useState<'all' | 'Hari 1' | 'Hari 2'>('all');
@@ -178,8 +181,8 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               className="text-sm sm:text-base text-slate-100 leading-relaxed max-w-2xl"
             >
               Menyambut Ramadhan Penuh Kebaikan lewat karya animasi AI untuk 25 penjelajah Fase B &amp; C
-              (kelas 5–9). Ayo taklukkan 8 pos di peta kertas petualangan—mulai dari Gerbang Basecamp,
-              meracik tokoh pahlawan santun 3D untuk Gemini Gambar &amp; Canvas, cerita 5 adegan, hingga
+              (kelas 5–9). Ayo taklukkan {LEARNING_STAGES.length} pos di peta kertas petualangan—mulai dari Gerbang Basecamp,
+              Flipbook Tokoh Muslim, meracik tokoh pahlawan santun 3D, cerita 5 adegan, hingga
               film di Google Flow!
             </motion.p>
 
@@ -231,7 +234,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className="text-lg font-bold text-white tabular-nums leading-none">
-                    {completedStages.length}/8
+                    {completedStages.length}/{LEARNING_STAGES.length}
                   </span>
                   <span className="text-xs font-medium text-amber-300 mt-1">Lencana</span>
                 </div>
@@ -261,7 +264,19 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
                 <ShieldCheck className="w-4 h-4 shrink-0" />
                 <span>Aman untuk Anak · Tanpa Foto atau Izin Wali</span>
               </span>
-              <span className="font-mono font-bold text-amber-300 tabular-nums">{progressPct}%</span>
+              <div className="flex items-center gap-2.5">
+                {onOpenPassport && (
+                  <button
+                    type="button"
+                    onClick={onOpenPassport}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-200 hover:bg-amber-400/25 font-semibold transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Buku Paspor</span>
+                  </button>
+                )}
+                <span className="font-mono font-bold text-amber-300 tabular-nums">{progressPct}%</span>
+              </div>
             </div>
           </motion.div>
         </div>
@@ -340,7 +355,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
         ))}
       </section>
 
-      {/* 8-Stage Interactive Animated Director Mission Map */}
+      {/* 9-Stage Interactive Animated Director Mission Map */}
       <section className="bg-[#0F172A]/90 border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -352,7 +367,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               >
                 <Trophy className="w-6 h-6 text-amber-400" />
               </motion.span>
-              <span>Peta Misi Sutradara Muda (8 Lencana)</span>
+              <span>Peta Misi Sutradara Muda ({LEARNING_STAGES.length} Lencana)</span>
             </h2>
             <p className="text-sm sm:text-base text-slate-300 mt-1">
               Mulai perjalanan secara berurutan dari Pos 01: Basecamp untuk membuka setiap lencana!
@@ -364,7 +379,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
             {(['all', 'Hari 1', 'Hari 2'] as const).map((tab) => {
               const active = dayFilter === tab;
               const label =
-                tab === 'all' ? 'Semua (8)' : tab === 'Hari 1' ? 'Hari 1 · Ide & Tokoh' : 'Hari 2 · Video';
+                tab === 'all' ? `Semua (${LEARNING_STAGES.length})` : tab === 'Hari 1' ? 'Hari 1 · Ide & Tokoh' : 'Hari 2 · Video';
               return (
                 <button
                   key={tab}
@@ -393,7 +408,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
           <div className="flex items-center justify-between text-xs sm:text-sm font-bold">
             <span className="text-slate-300">Perjalanan Misi Kelas</span>
             <span className="text-amber-300 tabular-nums">
-              {completedStages.length} / 8 Lencana Terkumpul ({progressPct}%)
+              {completedStages.length} / {LEARNING_STAGES.length} Lencana Terkumpul ({progressPct}%)
             </span>
           </div>
           <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden">

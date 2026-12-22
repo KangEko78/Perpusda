@@ -17,14 +17,17 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
-import type { DiagnosisRecord, ExperienceSurvey, ParticipantRecord } from '../types/studio.ts';
+import type { DiagnosisRecord, ExperienceSurvey, LearningStageId, ParticipantRecord } from '../types/studio.ts';
 import { PRETEST_QUESTIONS } from '../data/curriculum.ts';
+import { PassportCeremonyModal } from './PassportCeremonyModal.tsx';
 
 interface DiagnosisSectionProps {
   participant: ParticipantRecord | null;
   existingDiagnosis: DiagnosisRecord | null;
+  completedStages?: LearningStageId[];
   onSaved: (record: DiagnosisRecord, updatedParticipant?: ParticipantRecord) => void;
   onGoNext: () => void;
+  onNavigateStage?: (stage: LearningStageId) => void;
 }
 
 function getInitialName(participant: ParticipantRecord | null, existingDiagnosis: DiagnosisRecord | null): string {
@@ -62,8 +65,10 @@ const VIDEO_EXP_OPTIONS: { value: ExperienceSurvey['pengalamanVideo']; hint: str
 export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
   participant,
   existingDiagnosis,
+  completedStages = [],
   onSaved,
   onGoNext,
+  onNavigateStage,
 }) => {
   const [namaSiswa, setNamaSiswa] = useState<string>(() =>
     getInitialName(participant, existingDiagnosis)
@@ -86,6 +91,9 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [retakeMode, setRetakeMode] = useState(!existingDiagnosis);
+  const [showPassportCeremony, setShowPassportCeremony] = useState(false);
+  const [passportModalMode, setPassportModalMode] = useState<'ceremony' | 'book'>('ceremony');
+  const [ceremonyRecord, setCeremonyRecord] = useState<DiagnosisRecord | null>(null);
 
   useEffect(() => {
     if (existingDiagnosis) {
@@ -146,6 +154,9 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
         setErrorMsg(json.error || 'Gagal menyimpan hasil diagnosis.');
       } else {
         onSaved(json.diagnosis, json.participant);
+        setCeremonyRecord(json.diagnosis);
+        setPassportModalMode('ceremony');
+        setShowPassportCeremony(true);
         setRetakeMode(false);
       }
     } catch {
@@ -222,12 +233,26 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Explorer Basecamp Pass Card */}
             <div className="lg:col-span-5 bg-gradient-to-b from-[#0F172A] to-[#0B1222] border border-emerald-400/30 rounded-3xl p-6 space-y-5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-emerald-300 text-sm font-semibold">
                   <CheckCircle2 className="w-5 h-5" />
                   <span>Paspor Basecamp Disahkan</span>
                 </div>
-                <span className="font-mono text-xs text-amber-300">Lencana 01/08</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCeremonyRecord(existingDiagnosis);
+                      setPassportModalMode('book');
+                      setShowPassportCeremony(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/20 transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Buku Paspor</span>
+                  </button>
+                  <span className="font-mono text-xs text-amber-300">Lencana 01/08</span>
+                </div>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#070B14]/90 border border-white/10 flex items-center gap-3.5">
@@ -287,7 +312,7 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
                 onClick={onGoNext}
                 className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-400 text-slate-950 text-sm sm:text-base font-bold hover:bg-amber-300 transition-colors cursor-pointer"
               >
-                <span>Berangkat ke Pos 2: Gerbang Pantai Boom</span>
+                <span>Berangkat ke Pos 2: Flipbook Tokoh Muslim</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -769,6 +794,18 @@ export const DiagnosisSection: React.FC<DiagnosisSectionProps> = ({
           </div>
         </form>
       )}
+
+      <PassportCeremonyModal
+        open={showPassportCeremony}
+        mode={passportModalMode}
+        diagnosis={ceremonyRecord ?? existingDiagnosis}
+        completedStages={completedStages}
+        fallbackName={namaSiswa || participant?.nama || 'Penjelajah'}
+        fallbackSchool={asalSekolah || participant?.sekolah || 'Banyuwangi'}
+        onClose={() => setShowPassportCeremony(false)}
+        onGoNext={onGoNext}
+        onNavigateStage={onNavigateStage}
+      />
     </div>
   );
 };

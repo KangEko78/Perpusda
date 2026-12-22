@@ -8,13 +8,14 @@ export const LEARNING_STAGES: {
   hari: string;
 }[] = [
   { id: 'diagnosis', nomor: '01', judul: 'Diagnosis Awal', singkat: 'Ukur bekal awal & minat', hari: 'Hari 1' },
-  { id: 'selfie_superhero', nomor: '02', judul: 'Selfie to Superhero', singkat: 'Template prompt karakter 3D', hari: 'Hari 1' },
-  { id: 'character_design', nomor: '03', judul: 'Character Design', singkat: 'Kunci kostum & prompt anchor', hari: 'Hari 1' },
-  { id: 'storyboard', nomor: '04', judul: 'Storyboard 5 Adegan', singkat: 'Modifikasi prompt 5 adegan', hari: 'Hari 1' },
-  { id: 'google_flow', nomor: '05', judul: 'Google Flow', singkat: 'Prompt video & gerak kamera', hari: 'Hari 2' },
-  { id: 'video_editing', nomor: '06', judul: 'Video Editing', singkat: 'Susun klip, audio & teks', hari: 'Hari 2' },
-  { id: 'presentasi', nomor: '07', judul: 'Presentasi Karya', singkat: 'Siapkan pitch & tayangan', hari: 'Hari 2' },
-  { id: 'evaluasi', nomor: '08', judul: 'Evaluasi Akhir', singkat: 'Posttest & refleksi belajar', hari: 'Hari 2' },
+  { id: 'flipbook_muslim', nomor: '02', judul: 'Flipbook Tokoh Muslim', singkat: 'Kisah teladan di Gemini /canvas', hari: 'Hari 1' },
+  { id: 'selfie_superhero', nomor: '03', judul: 'Selfie to Superhero', singkat: 'Template prompt karakter 3D', hari: 'Hari 1' },
+  { id: 'character_design', nomor: '04', judul: 'Character Design', singkat: 'Kunci kostum & prompt anchor', hari: 'Hari 1' },
+  { id: 'storyboard', nomor: '05', judul: 'Storyboard 5 Adegan', singkat: 'Modifikasi prompt 5 adegan', hari: 'Hari 1' },
+  { id: 'google_flow', nomor: '06', judul: 'Google Flow', singkat: 'Prompt video & gerak kamera', hari: 'Hari 2' },
+  { id: 'video_editing', nomor: '07', judul: 'Video Editing', singkat: 'Susun klip, audio & teks', hari: 'Hari 2' },
+  { id: 'presentasi', nomor: '08', judul: 'Presentasi Karya', singkat: 'Siapkan pitch & tayangan', hari: 'Hari 2' },
+  { id: 'evaluasi', nomor: '09', judul: 'Evaluasi Akhir', singkat: 'Posttest & refleksi belajar', hari: 'Hari 2' },
 ];
 
 export function isStageUnlocked(
@@ -1857,6 +1858,7 @@ ${factCheckRule}`;
 
 export const MISSION_BADGES: Record<LearningStageId, string> = {
   diagnosis: 'Pencari Bekal',
+  flipbook_muslim: 'Perangkai Hikmah',
   selfie_superhero: 'Peracik Pahlawan',
   character_design: 'Desainer Tokoh 3D',
   storyboard: 'Penulis 5 Adegan',
