@@ -170,12 +170,16 @@ async function generateWithFallback(
   }
 }
 
-function getValidatedAppsScriptUrl(): string | null {
-  const webhookUrl = process.env.APPS_SCRIPT_WEBHOOK_URL?.trim();
-  if (!webhookUrl) return null;
+function getValidatedAppsScriptUrl(overrideUrl?: string): string | null {
+  const candidate = (overrideUrl !== undefined ? overrideUrl : process.env.APPS_SCRIPT_WEBHOOK_URL)?.trim();
+  if (!candidate) return null;
   try {
-    const parsed = new URL(webhookUrl);
-    if (parsed.protocol !== 'https:' || parsed.hostname !== 'script.google.com') {
+    const parsed = new URL(candidate);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'script.google.com' ||
+      !parsed.pathname.startsWith('/macros/s/')
+    ) {
       return null;
     }
     return parsed.toString();
@@ -221,8 +225,11 @@ function pickField(obj: Record<string, unknown>, candidates: string[]): string {
 
 let hydratedOnceInProcess = false;
 
-async function hydrateFromAppsScript(forceRefresh = false): Promise<StudioDatabase | null> {
-  const scriptUrl = getValidatedAppsScriptUrl();
+async function hydrateFromAppsScript(
+  forceRefresh = false,
+  overrideUrl?: string
+): Promise<StudioDatabase | null> {
+  const scriptUrl = getValidatedAppsScriptUrl(overrideUrl);
   if (!scriptUrl) return null;
   if (!forceRefresh && hydratedOnceInProcess) return null;
 
@@ -424,8 +431,12 @@ interface WebhookSyncStatus {
   error?: string;
 }
 
-async function syncToAppsScriptWebhook(action: string, data: unknown): Promise<WebhookSyncStatus> {
-  const scriptUrl = getValidatedAppsScriptUrl();
+async function syncToAppsScriptWebhook(
+  action: string,
+  data: unknown,
+  overrideUrl?: string
+): Promise<WebhookSyncStatus> {
+  const scriptUrl = getValidatedAppsScriptUrl(overrideUrl);
   if (!scriptUrl) {
     return { configured: false, ok: false };
   }
@@ -512,6 +523,150 @@ export function createStudioApp() {
       ok: true,
       db,
       backend: hydrated ? 'google_sheets' : 'cache',
+    });
+  });
+
+  // 1a. Direct Google Apps Script Web App connection status (tanpa login / tanpa OAuth)
+  app.get('/api/apps-script/status', (_req, res) => {
+    const configured = Boolean(getValidatedAppsScriptUrl());
+    res.json({
+      ok: true,
+      configured,
+      source: configured ? 'env' : 'none',
+    });
+  });
+
+  // 1a-pull. Muat data langsung dari Google Apps Script doGet?action=dashboard
+  app.post('/api/apps-script/pull', async (req, res) => {
+    const manualUrl = typeof req.body?.scriptUrl === 'string' ? req.body.scriptUrl.trim() : '';
+    const targetUrl = getValidatedAppsScriptUrl(manualUrl || undefined);
+    if (!targetUrl) {
+      res.status(400).json({
+        ok: false,
+        error:
+          'URL Google Apps Script belum valid. Pastikan diawali https://script.google.com/macros/s/ dan diakhiri /exec.',
+      });
+      return;
+    }
+
+    try {
+      const urlObj = new URL(targetUrl);
+      urlObj.searchParams.set('action', 'dashboard');
+      const remoteRes = await fetch(urlObj.toString(), {
+        method: 'GET',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(12000),
+      });
+      const contentType = remoteRes.headers.get('content-type') || '';
+      if (!remoteRes.ok) {
+        res.status(502).json({
+          ok: false,
+          error: `Google Apps Script mengembalikan HTTP ${remoteRes.status}. Pastikan deployment berstatus "Who has access: Anyone".`,
+        });
+        return;
+      }
+      if (contentType.includes('text/html')) {
+        res.status(502).json({
+          ok: false,
+          error:
+            'Google Apps Script meminta akses login (halaman HTML). Atur deployment Web App ke "Execute as: Me" dan "Who has access: Anyone", lalu deploy ulang.',
+        });
+        return;
+      }
+
+      const hydrated = await hydrateFromAppsScript(true, targetUrl);
+      if (!hydrated) {
+        res.status(502).json({
+          ok: false,
+          error:
+            'Data belum terbaca dari Apps Script. Pastikan fungsi doGet(e) pada Code.gs mendukung ?action=dashboard dan mengembalikan JSON.',
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        db: hydrated,
+        counts: {
+          peserta: hydrated.PESERTA.length,
+          diagnosis: hydrated.DIAGNOSIS_AWAL.length,
+          karakter: hydrated.KARAKTER_AI.length,
+          storyboard: hydrated.STORYBOARD.length,
+          progres: hydrated.PROGRES_BELAJAR.length,
+          evaluasi: hydrated.EVALUASI_AKHIR.length,
+        },
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? `Gagal menghubungi Apps Script: ${err.message}` : 'Gagal menghubungi Apps Script.',
+      });
+    }
+  });
+
+  // 1a-push. Kirim seluruh 6 tabel langsung ke Google Apps Script doPost (tanpa login / tanpa OAuth)
+  app.post('/api/apps-script/push', async (req, res) => {
+    const manualUrl = typeof req.body?.scriptUrl === 'string' ? req.body.scriptUrl.trim() : '';
+    const targetUrl = getValidatedAppsScriptUrl(manualUrl || undefined);
+    if (!targetUrl) {
+      res.status(400).json({
+        ok: false,
+        error:
+          'URL Google Apps Script belum valid. Pastikan diawali https://script.google.com/macros/s/ dan diakhiri /exec.',
+      });
+      return;
+    }
+
+    const db = ensureDbFile();
+    const bulkResult = await syncToAppsScriptWebhook('syncAll', db, targetUrl);
+    if (bulkResult.ok) {
+      const totalRows =
+        db.PESERTA.length +
+        db.DIAGNOSIS_AWAL.length +
+        db.KARAKTER_AI.length +
+        db.STORYBOARD.length +
+        db.PROGRES_BELAJAR.length +
+        db.EVALUASI_AKHIR.length;
+      res.json({
+        ok: true,
+        mode: 'syncAll',
+        updatedRowsTotal:
+          typeof bulkResult.result?.updatedRowsTotal === 'number'
+            ? bulkResult.result.updatedRowsTotal
+            : totalRows,
+      });
+      return;
+    }
+
+    // Kompatibilitas dengan Code.gs versi lama yang belum punya action syncAll
+    const isUnknownAction = Boolean(bulkResult.error && bulkResult.error.includes('Action tidak dikenal'));
+    if (!isUnknownAction) {
+      res.status(502).json({
+        ok: false,
+        error:
+          bulkResult.error ||
+          'Gagal mengirim data ke Google Apps Script. Pastikan Web App di-deploy dengan "Execute as: Me" dan "Who has access: Anyone".',
+      });
+      return;
+    }
+
+    let sentCount = 0;
+    const tasks: Array<{ action: string; data: unknown }> = [
+      ...db.DIAGNOSIS_AWAL.map((data) => ({ action: 'saveDiagnosis', data })),
+      ...db.KARAKTER_AI.map((data) => ({ action: 'saveCharacter', data })),
+      ...db.STORYBOARD.map((data) => ({ action: 'saveStoryboard', data })),
+      ...db.PROGRES_BELAJAR.map((data) => ({ action: 'saveProgress', data })),
+      ...db.EVALUASI_AKHIR.map((data) => ({ action: 'saveEvaluation', data })),
+    ];
+    for (const task of tasks) {
+      const r = await syncToAppsScriptWebhook(task.action, task.data, targetUrl);
+      if (r.ok) sentCount += 1;
+    }
+    res.json({
+      ok: true,
+      mode: 'legacy_per_record',
+      updatedRowsTotal: sentCount,
+      note: 'Terkirim lewat mode kompatibilitas. Perbarui Code.gs untuk sinkronisasi 1x klik lebih cepat.',
     });
   });
 

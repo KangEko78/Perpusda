@@ -6,206 +6,175 @@ import {
   CloudUpload,
   ExternalLink,
   FileSpreadsheet,
-  LogOut,
+  Link2,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import type { StudioDatabase } from '../types/studio.ts';
-import {
-  DEFAULT_GOOGLE_SHEET_ID,
-  extractSpreadsheetId,
-  getCachedSheetsAccessToken,
-  getSpreadsheetOverview,
-  loadStudioDataFromSheet,
-  signInWithGoogleForSheets,
-  signOutGoogleSheets,
-  subscribeGoogleAuth,
-  syncStudioDatabaseToSheet,
-  type GoogleAccountUser,
-  type SpreadsheetOverview,
-} from '../lib/googleSheets.ts';
 
 interface GoogleSheetsSyncPanelProps {
   db: StudioDatabase;
   onRefresh: () => void;
 }
 
+const DEFAULT_SHEET_ID =
+  (import.meta.env.VITE_GOOGLE_SHEET_ID as string | undefined)?.trim() ||
+  '1UL7alOG9L9E-SLARo4BkqTATUgdfIZvLU_F1yEiTZx8';
+
+const STORAGE_KEY = 'hlc_apps_script_url';
+
+function isValidAppsScriptUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'script.google.com' &&
+      parsed.pathname.startsWith('/macros/s/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db, onRefresh }) => {
-  const [user, setUser] = useState<GoogleAccountUser | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(() => getCachedSheetsAccessToken());
-  const [sheetIdInput, setSheetIdInput] = useState<string>(DEFAULT_GOOGLE_SHEET_ID);
-  const [overview, setOverview] = useState<SpreadsheetOverview | null>(null);
-  const [busyAction, setBusyAction] = useState<'auth' | 'load' | 'prepare_sync' | 'sync' | null>(null);
+  const [envConfigured, setEnvConfigured] = useState(false);
+  const [scriptUrlInput, setScriptUrlInput] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [busyAction, setBusyAction] = useState<'pull' | 'push' | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmSyncOpen, setConfirmSyncOpen] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeGoogleAuth((nextUser) => {
-      setUser(nextUser);
-      if (!nextUser) {
-        setAccessToken(null);
-      }
-    });
-    return unsub;
+    let active = true;
+    fetch('/api/apps-script/status')
+      .then((res) => res.json())
+      .then((json: { ok?: boolean; configured?: boolean }) => {
+        if (active && json.ok) {
+          setEnvConfigured(Boolean(json.configured));
+        }
+      })
+      .catch(() => {
+        // Biarkan pengguna memasukkan URL Web App secara manual jika status gagal dicek
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const cleanSheetId = extractSpreadsheetId(sheetIdInput) || DEFAULT_GOOGLE_SHEET_ID;
-  const sheetUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(cleanSheetId)}/edit`;
-
-  const ensureToken = async (): Promise<string> => {
-    const existing = accessToken || getCachedSheetsAccessToken();
-    if (existing) return existing;
-    const { user: signedUser, accessToken: freshToken } = await signInWithGoogleForSheets();
-    setUser(signedUser);
-    setAccessToken(freshToken);
-    return freshToken;
-  };
-
-  const handleSignIn = async () => {
-    setBusyAction('auth');
+  const handleScriptUrlChange = (val: string) => {
+    setScriptUrlInput(val);
     setFeedback(null);
     try {
-      const { user: signedUser, accessToken: freshToken } = await signInWithGoogleForSheets();
-      setUser(signedUser);
-      setAccessToken(freshToken);
-
-      try {
-        const meta = await getSpreadsheetOverview(cleanSheetId, freshToken);
-        setOverview(meta);
-        setFeedback({
-          type: 'success',
-          text: `Terhubung ke Google Sheets "${meta.title}" (${meta.sheetNames.length} tab ditemukan).`,
-        });
-      } catch (metaErr) {
-        setFeedback({
-          type: 'error',
-          text: metaErr instanceof Error ? metaErr.message : 'Berhasil masuk, tetapi spreadsheet belum dapat dibaca.',
-        });
-      }
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal masuk dengan Google.',
-      });
-    } finally {
-      setBusyAction(null);
+      if (val.trim()) window.localStorage.setItem(STORAGE_KEY, val.trim());
+      else window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Abaikan jika penyimpanan browser dibatasi
     }
   };
 
-  const handleSignOut = async () => {
-    await signOutGoogleSheets();
-    setAccessToken(null);
-    setOverview(null);
-    setFeedback(null);
-  };
+  const trimmedUrl = scriptUrlInput.trim();
+  const hasReadyConnection = envConfigured || isValidAppsScriptUrl(trimmedUrl);
+  const sheetUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(DEFAULT_SHEET_ID)}/edit`;
 
-  const handleLoadFromSheet = async () => {
-    setBusyAction('load');
+  const handlePullFromAppsScript = async () => {
+    if (!envConfigured && !isValidAppsScriptUrl(trimmedUrl)) {
+      setFeedback({
+        type: 'error',
+        text: 'Tempel URL Web App Google Apps Script terlebih dahulu (diawali https://script.google.com/macros/s/ dan diakhiri /exec).',
+      });
+      return;
+    }
+
+    setBusyAction('pull');
     setFeedback(null);
     try {
-      const token = await ensureToken();
-      const summary = await loadStudioDataFromSheet(cleanSheetId, token);
-      setOverview({
-        spreadsheetId: summary.spreadsheetId,
-        title: summary.title,
-        sheetNames: summary.sheetNames,
-      });
-
-      const hasAnyData = Object.keys(summary.importedDb).length > 0;
-      if (!hasAnyData) {
-        setFeedback({
-          type: 'success',
-          text: `Spreadsheet "${summary.title}" terbaca (${summary.sheetNames.join(', ') || 'belum ada tab'}), belum ada baris data siswa yang dapat diimpor. Gunakan "Sinkronkan ke Google Sheets" untuk menyiapkan 6 tab studio.`,
-        });
-        return;
-      }
-
-      const res = await fetch('/api/studio/import-sheets', {
+      const res = await fetch('/api/apps-script/pull', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ importedDb: summary.importedDb }),
+        body: JSON.stringify(trimmedUrl ? { scriptUrl: trimmedUrl } : {}),
       });
-      const json = await res.json();
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        counts?: {
+          peserta: number;
+          diagnosis: number;
+          karakter: number;
+          storyboard: number;
+          evaluasi: number;
+        };
+      };
       if (!res.ok || !json.ok) {
-        throw new Error(json.error || 'Gagal menyimpan data impor ke studio.');
+        throw new Error(json.error || 'Gagal memuat data dari Google Apps Script.');
       }
 
       onRefresh();
-      const parts: string[] = [];
-      if (summary.counts.peserta > 0) parts.push(`${summary.counts.peserta} peserta`);
-      if (summary.counts.diagnosis > 0) parts.push(`${summary.counts.diagnosis} diagnosis`);
-      if (summary.counts.karakter > 0) parts.push(`${summary.counts.karakter} karakter`);
-      if (summary.counts.storyboard > 0) parts.push(`${summary.counts.storyboard} storyboard`);
-      if (summary.counts.evaluasi > 0) parts.push(`${summary.counts.evaluasi} evaluasi`);
-
+      const c = json.counts;
+      const summaryText = c
+        ? `${c.peserta} peserta, ${c.diagnosis} diagnosis, ${c.karakter} karakter, ${c.storyboard} storyboard, ${c.evaluasi} evaluasi`
+        : 'data terbaru';
       setFeedback({
         type: 'success',
-        text: `Berhasil memuat dari "${summary.title}": ${parts.join(', ')}.`,
+        text: `Berhasil memuat langsung dari Google Apps Script (tanpa login): ${summaryText}.`,
       });
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Sign in with Google')) {
-        setAccessToken(null);
-      }
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal membaca Google Sheets.',
+        text: err instanceof Error ? err.message : 'Gagal menghubungi Google Apps Script.',
       });
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleOpenSyncConfirmation = async () => {
-    setBusyAction('prepare_sync');
-    setFeedback(null);
-    try {
-      const token = await ensureToken();
-      const meta = await getSpreadsheetOverview(cleanSheetId, token);
-      setOverview(meta);
-      setConfirmSyncOpen(true);
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('Sign in with Google')) {
-        setAccessToken(null);
-      }
+  const handleOpenSyncConfirmation = () => {
+    if (!envConfigured && !isValidAppsScriptUrl(trimmedUrl)) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal memeriksa metadata spreadsheet.',
+        text: 'Tempel URL Web App Google Apps Script terlebih dahulu (diawali https://script.google.com/macros/s/ dan diakhiri /exec).',
       });
-    } finally {
-      setBusyAction(null);
+      return;
     }
+    setFeedback(null);
+    setConfirmSyncOpen(true);
   };
 
-  const handleConfirmedSync = async () => {
-    setBusyAction('sync');
+  const handleConfirmedPush = async () => {
+    setBusyAction('push');
     setFeedback(null);
     try {
-      const token = await ensureToken();
-      const result = await syncStudioDatabaseToSheet(cleanSheetId, db, token);
-      const createdNote =
-        result.createdTabs.length > 0 ? ` Tab baru dibuat: ${result.createdTabs.join(', ')}.` : '';
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              title: result.title,
-              sheetNames: Array.from(new Set([...prev.sheetNames, ...result.createdTabs])),
-            }
-          : prev
-      );
+      const res = await fetch('/api/apps-script/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(trimmedUrl ? { scriptUrl: trimmedUrl } : {}),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        updatedRowsTotal?: number;
+        note?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Gagal mengirim data ke Google Apps Script.');
+      }
+
       setConfirmSyncOpen(false);
       setFeedback({
         type: 'success',
-        text: `Sinkronisasi selesai ke "${result.title}" (${result.updatedRowsTotal} baris data diperbarui pada 6 sheet).${createdNote}`,
+        text: `Sinkronisasi selesai langsung ke Google Sheets tanpa login (${json.updatedRowsTotal ?? 0} data tersimpan).${
+          json.note ? ` ${json.note}` : ''
+        }`,
       });
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Sign in with Google')) {
-        setAccessToken(null);
-      }
       setConfirmSyncOpen(false);
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal menyinkronkan data ke Google Sheets.',
+        text: err instanceof Error ? err.message : 'Gagal mengirim data ke Google Apps Script.',
       });
     } finally {
       setBusyAction(null);
@@ -221,10 +190,6 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
     { name: 'EVALUASI_AKHIR', count: db.EVALUASI_AKHIR.length },
   ];
 
-  const missingTabs = overview
-    ? targetTabs.map((t) => t.name).filter((name) => !overview.sheetNames.includes(name))
-    : [];
-
   return (
     <>
       <div className="bg-[#0F172A]/90 border border-emerald-400/25 rounded-3xl p-6 space-y-5">
@@ -232,76 +197,57 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
           <div className="space-y-1.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300">
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Integrasi Langsung Google Sheets</span>
+              <span>Integrasi Langsung Google Apps Script · Tanpa Login</span>
             </div>
             <h3 className="text-lg font-bold text-white">
               Sinkronisasi Database Studio ke Google Sheets
             </h3>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Hubungkan akun Google Anda untuk membaca daftar peserta atau menyinkronkan seluruh 6
-              tabel studio secara langsung ke spreadsheet target.
+              Terhubung langsung ke 6 tab Google Sheets melalui URL Web App Google Apps Script —
+              tanpa Firebase, tanpa popup login Google, dan bebas error otorisasi di Vercel.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {!user || !accessToken ? (
-              <button
-                type="button"
-                onClick={handleSignIn}
-                disabled={busyAction === 'auth'}
-                className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white text-[#1F1F1F] border border-[#747775]/40 text-xs sm:text-sm font-semibold shadow-sm hover:bg-slate-100 disabled:opacity-60 cursor-pointer transition-colors"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-                <span>{busyAction === 'auth' ? 'Menghubungkan...' : 'Sign in with Google'}</span>
-              </button>
+          <div
+            className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold ${
+              envConfigured
+                ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                : hasReadyConnection
+                ? 'bg-sky-500/15 border-sky-400/35 text-sky-200'
+                : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+            }`}
+          >
+            {envConfigured ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Terhubung via APPS_SCRIPT_WEBHOOK_URL (Vercel)</span>
+              </>
+            ) : hasReadyConnection ? (
+              <>
+                <Link2 className="w-3.5 h-3.5" />
+                <span>URL Web App Siap Digunakan</span>
+              </>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-xs font-semibold text-emerald-200">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{user.email || user.displayName || 'Akun Google Terhubung'}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Keluar</span>
-                </button>
-              </div>
+              <>
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Tempel URL Web App (/exec)</span>
+              </>
             )}
           </div>
         </div>
 
-        {/* Spreadsheet ID & Action Controls */}
+        {/* Direct Apps Script URL & Action Controls */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-6 space-y-1.5">
-            <label htmlFor="targetSheetId" className="block text-xs font-semibold text-slate-300">
-              ID / URL Google Spreadsheet Target
+            <label htmlFor="appsScriptUrl" className="block text-xs font-semibold text-slate-300">
+              URL Web App Google Apps Script{envConfigured ? ' (opsional — menimpa pengaturan Vercel)' : ''}
             </label>
             <input
-              id="targetSheetId"
-              type="text"
-              value={sheetIdInput}
-              onChange={(e) => setSheetIdInput(e.target.value)}
-              placeholder={DEFAULT_GOOGLE_SHEET_ID}
+              id="appsScriptUrl"
+              type="url"
+              value={scriptUrlInput}
+              onChange={(e) => handleScriptUrlChange(e.target.value)}
+              placeholder="https://script.google.com/macros/s/.../exec"
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#070B14] border border-white/15 text-xs sm:text-sm font-mono text-sky-200 focus:outline-none focus:border-emerald-400"
             />
           </div>
@@ -309,12 +255,12 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
           <div className="lg:col-span-6 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={handleLoadFromSheet}
+              onClick={handlePullFromAppsScript}
               disabled={busyAction !== null}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-200 text-xs sm:text-sm font-semibold hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer transition-colors"
             >
               <CloudDownload className="w-4 h-4" />
-              <span>{busyAction === 'load' ? 'Memuat...' : 'Muat Data dari Sheet'}</span>
+              <span>{busyAction === 'pull' ? 'Memuat...' : 'Muat Data dari Sheet'}</span>
             </button>
 
             <button
@@ -324,11 +270,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-emerald-300 disabled:opacity-50 cursor-pointer transition-colors"
             >
               <CloudUpload className="w-4 h-4" />
-              <span>
-                {busyAction === 'prepare_sync' || busyAction === 'sync'
-                  ? 'Menyinkronkan...'
-                  : 'Sinkronkan ke Google Sheets'}
-              </span>
+              <span>{busyAction === 'push' ? 'Menyinkronkan...' : 'Sinkronkan ke Google Sheets'}</span>
             </button>
 
             <a
@@ -343,19 +285,16 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
           </div>
         </div>
 
-        {overview && (
-          <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1 bg-[#070B14]/75 border border-white/10 rounded-xl px-4 py-2.5">
-            <span>
-              File: <strong className="text-white">{overview.title}</strong>
-            </span>
-            <span>
-              Tab tersedia:{' '}
-              <span className="font-mono text-sky-300">
-                {overview.sheetNames.length > 0 ? overview.sheetNames.join(', ') : 'Belum ada tab'}
-              </span>
-            </span>
-          </div>
-        )}
+        <div className="text-xs text-slate-300 bg-[#070B14]/70 border border-white/10 rounded-xl px-4 py-3 leading-relaxed">
+          <strong className="text-amber-300">Cara menghubungkan (1x saja, tanpa login):</strong> Buka
+          tab <strong>Kit Code.gs</strong> → salin ke <strong>Extensions → Apps Script</strong> di
+          Google Sheets → klik <strong>Deploy → New deployment → Web app</strong> → pilih{' '}
+          <strong className="text-white">Execute as: Me</strong> dan{' '}
+          <strong className="text-white">Who has access: Anyone</strong> → tempel URL{' '}
+          <span className="font-mono text-sky-300">/exec</span> di kolom atas (atau simpan ke{' '}
+          <span className="font-mono text-emerald-300">APPS_SCRIPT_WEBHOOK_URL</span> di Vercel agar
+          otomatis tersambung untuk semua peserta).
+        </div>
 
         {feedback && (
           <div
@@ -376,7 +315,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
         )}
       </div>
 
-      {/* Confirmation Modal Before Writing to User Google Sheet */}
+      {/* Confirmation Modal Before Pushing to Apps Script */}
       {confirmSyncOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
@@ -388,11 +327,10 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h4 id="confirm-sync-title" className="text-lg font-bold text-white">
-                  Konfirmasi Sinkronisasi ke Google Sheets
+                  Konfirmasi Sinkronisasi via Apps Script
                 </h4>
                 <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                  Data 6 tabel berikut akan diperbarui pada spreadsheet{' '}
-                  <strong className="text-white">{overview?.title || cleanSheetId}</strong>.
+                  Data 6 tabel berikut akan dikirim langsung ke Google Sheets Anda tanpa login.
                 </p>
               </div>
               <button
@@ -406,10 +344,7 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
             </div>
 
             <div className="bg-[#070B14] border border-white/10 rounded-2xl p-4 space-y-2.5">
-              <div className="text-[11px] font-mono text-sky-300 break-all">
-                ID Spreadsheet: {cleanSheetId}
-              </div>
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
                 {targetTabs.map((tab) => (
                   <div
                     key={tab.name}
@@ -420,11 +355,6 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
                   </div>
                 ))}
               </div>
-              {missingTabs.length > 0 && (
-                <div className="text-xs text-amber-200 pt-1">
-                  Tab yang belum ada akan dibuat otomatis: {missingTabs.join(', ')}.
-                </div>
-              )}
             </div>
 
             <div className="flex items-start gap-2 text-xs text-emerald-200 bg-emerald-500/10 border border-emerald-400/25 rounded-xl p-3">
@@ -439,19 +369,19 @@ export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db
               <button
                 type="button"
                 onClick={() => setConfirmSyncOpen(false)}
-                disabled={busyAction === 'sync'}
+                disabled={busyAction === 'push'}
                 className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
-                onClick={handleConfirmedSync}
-                disabled={busyAction === 'sync'}
+                onClick={handleConfirmedPush}
+                disabled={busyAction === 'push'}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-emerald-300 disabled:opacity-60 cursor-pointer"
               >
                 <CloudUpload className="w-4 h-4" />
-                <span>{busyAction === 'sync' ? 'Menyinkronkan...' : 'Ya, Sinkronkan Sekarang'}</span>
+                <span>{busyAction === 'push' ? 'Menyinkronkan...' : 'Ya, Sinkronkan Sekarang'}</span>
               </button>
             </div>
           </div>

@@ -125,6 +125,9 @@ function doPost(e) {
     case 'deleteParticipant':
       result = deleteParticipantData(payload.data);
       break;
+    case 'syncAll':
+      result = syncAllData_(payload.data);
+      break;
     default:
       result = { ok: false, error: 'Action tidak dikenal: ' + action };
   }
@@ -416,6 +419,88 @@ function deleteParticipantData(data) {
     deletedCount += deleteRowsByKey_(allSheets[0], 0, participantId);
   }
   return { ok: true, deletedParticipantId: participantId, deletedCount: deletedCount };
+}
+
+function syncAllData_(db) {
+  ensureSheetsSetup();
+  const ss = getSpreadsheet_();
+  var total = 0;
+
+  if (db && Array.isArray(db.PESERTA)) {
+    const pSheet = ss.getSheetByName('PESERTA');
+    db.PESERTA.forEach(function (p) {
+      if (!p || !p.participantId) return;
+      upsertRowByKey_(pSheet, 0, p.participantId, [
+        p.participantId,
+        String(p.nama || ''),
+        String(p.kelas || ''),
+        String(p.sekolah || ''),
+        String(p.modePrivasi || 'avatar_tanpa_foto'),
+        Boolean(p.persetujuanWali),
+        String(p.namaWali || ''),
+        String(p.waktuDaftar || new Date().toISOString())
+      ]);
+      total += 1;
+    });
+  }
+
+  if (db && Array.isArray(db.DIAGNOSIS_AWAL)) {
+    db.DIAGNOSIS_AWAL.forEach(function (d) {
+      if (!d || !d.participantId) return;
+      saveDiagnosis(d);
+      total += 1;
+    });
+  }
+
+  if (db && Array.isArray(db.KARAKTER_AI)) {
+    const kSheet = ss.getSheetByName('KARAKTER_AI');
+    db.KARAKTER_AI.forEach(function (k) {
+      if (!k || !k.participantId) return;
+      upsertRowByKey_(kSheet, 1, k.participantId, [
+        String(k.characterId || ('CHR-' + Date.now())),
+        k.participantId,
+        String(k.namaKarakter || ''),
+        String(k.imajinasi || ''),
+        String(k.modeInput || 'avatar_tanpa_foto'),
+        String(k.avatarDasarId || ''),
+        Boolean(k.persetujuanWali),
+        String(k.kekuatanUtama || ''),
+        String(k.deskripsiVisual || ''),
+        String(k.detailKostum || ''),
+        Array.isArray(k.paletWarna) ? k.paletWarna.join(', ') : String(k.paletWarna || ''),
+        String(k.propertiAndalan || ''),
+        String(k.promptKonsistensi || ''),
+        String(k.waktuSimpan || new Date().toISOString())
+      ]);
+      total += 1;
+    });
+  }
+
+  if (db && Array.isArray(db.STORYBOARD)) {
+    db.STORYBOARD.forEach(function (s) {
+      if (!s || !s.participantId) return;
+      saveStoryboard(s);
+      total += 1;
+    });
+  }
+
+  if (db && Array.isArray(db.PROGRES_BELAJAR)) {
+    db.PROGRES_BELAJAR.forEach(function (pr) {
+      if (!pr || !pr.participantId) return;
+      saveProgress(pr);
+      total += 1;
+    });
+  }
+
+  if (db && Array.isArray(db.EVALUASI_AKHIR)) {
+    db.EVALUASI_AKHIR.forEach(function (ev) {
+      if (!ev || !ev.participantId) return;
+      saveEvaluation(ev);
+      total += 1;
+    });
+  }
+
+  return { ok: true, updatedRowsTotal: total, syncedAt: new Date().toISOString() };
 }
 
 function deleteRowsByKey_(sheet, fallbackColIndex, keyValue) {
