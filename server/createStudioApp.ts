@@ -1167,6 +1167,19 @@ export function createStudioApp() {
       'Petualangan ramah lingkungan dan teknologi kreatif di Banyuwangi';
     const propertiAndalan = sanitizeText(req.body?.propertiAndalan, 120);
     const customPrompt = sanitizeText(req.body?.customPrompt, 2400);
+    const rawCount = Number(req.body?.sceneCount);
+    const sceneCount = Number.isFinite(rawCount)
+      ? Math.max(2, Math.min(5, Math.round(rawCount)))
+      : 4;
+    const perClipBudget = Math.floor(50 / sceneCount);
+
+    const stageLabelsByCount: Record<number, Array<StoryboardRecord['scenes'][number]['stageLabel']>> = {
+      2: ['Pembuka & Masalah', 'Aksi & Penyelesaian'],
+      3: ['Introduction', 'The Problem & Action', 'The Resolution'],
+      4: ['Introduction', 'The Problem', 'The Action', 'The Resolution'],
+      5: ['Introduction', 'The Problem', 'The Challenge', 'The Action', 'The Resolution'],
+    };
+    const stageOrder = stageLabelsByCount[sceneCount] || stageLabelsByCount[4];
 
     const ai = createGeminiClient();
     if (!ai) {
@@ -1179,27 +1192,24 @@ export function createStudioApp() {
     }
 
     const prompt = [
-      `Buat storyboard film animasi pendek 5 adegan untuk siswa kelas 5-9 (Holiday Learning Class Batch 2).`,
+      `Buat storyboard film animasi pendek TEPAT ${sceneCount} adegan untuk siswa kelas 5-9 (Holiday Learning Class Batch 2).`,
+      `BATAS ANGGARAN GOOGLE FLOW: TOTAL TIDAK BOLEH LEBIH DARI 50 KREDIT FLOW (estimasi maksimal ${perClipBudget} kredit/klip, mode hemat/Fast, 1 klip pendek ±5 detik per adegan, 1 aksi jelas tanpa perpindahan lokasi rumit).`,
       customPrompt ? `INSTRUKSI PROMPT HASIL MODIFIKASI SISWA:\n"${customPrompt}"` : '',
       `Karakter Utama: ${namaKarakter}`,
       `Properti Andalan: ${propertiAndalan}`,
       `Character Anchor (WAJIB dijaga konsisten di semua promptVideo): ${promptKonsistensi}`,
       `Tema & Latar Cerita: ${latarCerita}`,
       ``,
-      `Wajib 5 adegan berurutan dengan stageLabel persis:`,
-      `1. Introduction`,
-      `2. The Problem`,
-      `3. The Challenge`,
-      `4. The Action`,
-      `5. The Resolution`,
+      `Wajib TEPAT ${sceneCount} adegan berurutan dengan stageLabel persis:`,
+      ...stageOrder.map((label, idx) => `${idx + 1}. ${label}`),
       ``,
       `Untuk setiap adegan, berikan:`,
       `- judulAdegan (Bahasa Indonesia singkat)`,
       `- deskripsiVisual (Bahasa Indonesia detail suasana & penampilan tokoh konsisten)`,
-      `- dialog (1-2 kalimat dialog/narasi ramah anak dalam Bahasa Indonesia)`,
-      `- gerakanKarakter (aksi fisik tokoh di adegan tersebut dalam Bahasa Indonesia)`,
+      `- dialog (1 kalimat percakapan natural & ramah anak dalam BAHASA INDONESIA, maksimal 12 kata agar pas untuk klip 5 detik)`,
+      `- gerakanKarakter (1 aksi fisik tunggal & jelas dalam Bahasa Indonesia)`,
       `- gerakanKamera (misal: "Wide Establishing Shot - Slow Pan Right", "Medium Shot - Dolly In", "Tracking Shot")`,
-      `- promptVideo (Bahasa Inggris lengkap siap tempel ke Google Flow, WAJIB menyertakan deskripsi karakter "${promptKonsistensi}", aksi adegan, latar Banyuwangi yang sesuai, pencahayaan 3D Pixar-style bernuansa hangat menyambut Ramadhan, dan gerakan kamera di akhir).`,
+      `- promptVideo (WAJIB siap tempel ke Google Flow dalam format rapi: sertakan deskripsi karakter "${promptKonsistensi}", 1 aksi tunggal, latar Banyuwangi yang sesuai, pencahayaan 3D Pixar-style hangat menyambut Ramadhan, gerakan kamera, catatan hemat kredit "Veo Fast 5s single shot, hemat ≤${perClipBudget} kredit Flow", DAN WAJIB MENAMPILKAN PERCAKAPAN DALAM BAHASA INDONESIA persis seperti: Percakapan (Bahasa Indonesia): "<isi dialog>").`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -1209,7 +1219,7 @@ export function createStudioApp() {
         contents: prompt,
         config: {
           systemInstruction:
-            'Kamu adalah sutradara animasi keluarga. Pastikan alur 5 adegan positif, santun, menyisipkan sedikit nuansa hangat menyambut bulan Ramadhan (gotong royong, kejujuran, cahaya lentera senja bila cocok), mengikuti modifikasi prompt siswa, dan menjaga konsistensi kostum serta properti tokoh di seluruh adegan.',
+            'Kamu adalah sutradara animasi keluarga untuk siswa SD-SMP Banyuwangi. Pastikan jumlah adegan tepat sesuai permintaan agar total biaya Google Flow tidak melebihi 50 kredit (mode hemat Veo Fast ±5 detik per adegan). WAJIB tuliskan percakapan/dialog karakter dalam Bahasa Indonesia yang santun, singkat, dan natural di dalam field dialog maupun di dalam field promptVideo.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -1238,26 +1248,27 @@ export function createStudioApp() {
       });
 
       const parsed = JSON.parse((response.text ?? '{}').trim()) as Partial<StoryboardRecord>;
-      const stageOrder = [
-        'Introduction',
-        'The Problem',
-        'The Challenge',
-        'The Action',
-        'The Resolution',
-      ] as const;
       const normalizedScenes = stageOrder.map((stage, idx) => {
         const found = Array.isArray(parsed.scenes) ? parsed.scenes[idx] : undefined;
+        const dialogId = (found?.dialog || 'Ayo kita selesaikan tantangan ini bersama dengan semangat!').trim();
+        const rawPromptVideo = (found?.promptVideo || '').trim();
+        const ensuresIndonesianDialogue =
+          rawPromptVideo && /bahasa indonesia|percakapan/i.test(rawPromptVideo)
+            ? rawPromptVideo
+            : `${
+                rawPromptVideo ||
+                `${promptKonsistensi}, scene ${idx + 1} (${stage}) in Banyuwangi, 3D Pixar-style warm Ramadhan lighting, single clear action, smooth tracking shot, Veo Fast 5s`
+              }. Percakapan (Bahasa Indonesia): "${dialogId}"`;
+
         return {
           sceneNumber: idx + 1,
           stageLabel: stage,
           judulAdegan: found?.judulAdegan || `Adegan ${idx + 1}: ${stage}`,
           deskripsiVisual: found?.deskripsiVisual || `${namaKarakter} berada di ${latarCerita}.`,
-          dialog: found?.dialog || 'Ayo kita selesaikan tantangan ini bersama!',
-          gerakanKarakter: found?.gerakanKarakter || 'Melangkah mantap dan tersenyum optimis.',
+          dialog: dialogId,
+          gerakanKarakter: found?.gerakanKarakter || 'Melangkah mantap sambil tersenyum ramah.',
           gerakanKamera: found?.gerakanKamera || 'Medium Tracking Shot',
-          promptVideo:
-            found?.promptVideo ||
-            `${promptKonsistensi}, scene ${idx + 1} (${stage}) in Banyuwangi, 3D animated film lighting, smooth tracking shot`,
+          promptVideo: ensuresIndonesianDialogue,
         };
       });
 
@@ -1272,7 +1283,7 @@ export function createStudioApp() {
         waktuSimpan: new Date().toISOString(),
       };
 
-      res.json({ ok: true, storyboard: draftStoryboard });
+      res.json({ ok: true, storyboard: draftStoryboard, sceneCount, estimatedCredits: sceneCount * 10 });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal membuat storyboard.';
       res.status(502).json({ ok: false, error: `Layanan AI storyboard mengalami kendala: ${msg}` });
@@ -1283,10 +1294,10 @@ export function createStudioApp() {
   app.post('/api/storyboards', async (req, res) => {
     const body = req.body as Partial<StoryboardRecord>;
     const participantId = sanitizeText(body.participantId, 24);
-    if (!participantId || !Array.isArray(body.scenes) || body.scenes.length !== 5) {
+    if (!participantId || !Array.isArray(body.scenes) || body.scenes.length < 2 || body.scenes.length > 5) {
       res.status(400).json({
         ok: false,
-        error: 'Storyboard harus memiliki tepat 5 adegan dan ID peserta yang valid.',
+        error: 'Storyboard harus memiliki 2 sampai 5 adegan dan ID peserta yang valid.',
       });
       return;
     }

@@ -30,6 +30,11 @@ import {
   stopAdventureBgm,
 } from './lib/adventureAudio.ts';
 import { DispusipLogo } from './components/DispusipLogo.tsx';
+import {
+  loadLocalStudioCache,
+  mergeStudioDatabases,
+  saveLocalStudioCache,
+} from './lib/localCache.ts';
 
 type TopView = 'home' | 'materials' | 'stage' | 'facilitator';
 
@@ -43,9 +48,12 @@ const EMPTY_DB: StudioDatabase = {
 };
 
 export default function App() {
-  const [db, setDb] = useState<StudioDatabase>(EMPTY_DB);
-  const [loading, setLoading] = useState(true);
-  const [activeParticipantId, setActiveParticipantId] = useState<string>('');
+  const [db, setDb] = useState<StudioDatabase>(() => loadLocalStudioCache() || EMPTY_DB);
+  const [loading, setLoading] = useState(() => !loadLocalStudioCache());
+  const [activeParticipantId, setActiveParticipantId] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    return window.localStorage.getItem('hlc2_participant_id') || '';
+  });
   const [view, setView] = useState<TopView>('home');
   const [activeStage, setActiveStage] = useState<LearningStageId>('diagnosis');
   const [prefilledPrompts, setPrefilledPrompts] = useState<Partial<Record<LearningStageId, string>>>({});
@@ -61,28 +69,40 @@ export default function App() {
   } | null>(null);
   const prevCompletedRef = useRef<{ participantId: string; stages: LearningStageId[] } | null>(null);
 
+  useEffect(() => {
+    saveLocalStudioCache(db);
+  }, [db]);
+
+  useEffect(() => {
+    if (activeParticipantId && typeof window !== 'undefined') {
+      window.localStorage.setItem('hlc2_participant_id', activeParticipantId);
+    }
+  }, [activeParticipantId]);
+
   const loadState = useCallback(async () => {
     try {
       const res = await fetch('/api/studio/state');
       const json = await res.json();
       if (json.ok && json.db) {
-        setDb(json.db);
+        const merged = mergeStudioDatabases(json.db as StudioDatabase, loadLocalStudioCache());
+        saveLocalStudioCache(merged);
+        setDb(merged);
         setActiveParticipantId((prev) => {
-          if (prev && json.db.PESERTA.some((p: ParticipantRecord) => p.participantId === prev)) {
+          if (prev && merged.PESERTA.some((p: ParticipantRecord) => p.participantId === prev)) {
             return prev;
           }
           const savedId =
             typeof window !== 'undefined' ? window.localStorage.getItem('hlc2_participant_id') : null;
-          if (savedId && json.db.PESERTA.some((p: ParticipantRecord) => p.participantId === savedId)) {
+          if (savedId && merged.PESERTA.some((p: ParticipantRecord) => p.participantId === savedId)) {
             return savedId;
           }
           const diagnosedIds = new Set(
-            (json.db.DIAGNOSIS_AWAL as DiagnosisRecord[]).map((d) => d.participantId)
+            merged.DIAGNOSIS_AWAL.map((d) => d.participantId)
           );
-          const nextAvailable = (json.db.PESERTA as ParticipantRecord[]).find(
+          const nextAvailable = merged.PESERTA.find(
             (p) => !diagnosedIds.has(p.participantId)
           );
-          const chosenId = nextAvailable?.participantId || json.db.PESERTA[0]?.participantId || '';
+          const chosenId = nextAvailable?.participantId || merged.PESERTA[0]?.participantId || '';
           if (chosenId && typeof window !== 'undefined') {
             window.localStorage.setItem('hlc2_participant_id', chosenId);
           }
@@ -90,7 +110,7 @@ export default function App() {
         });
       }
     } catch {
-      // Keep current state on transient fetch error
+      // Tetap gunakan cache lokal perangkat jika server sedang tidak terjangkau
     } finally {
       setLoading(false);
     }
@@ -214,8 +234,16 @@ export default function App() {
     );
   };
 
-  const handleDiagnosisSaved = (record: DiagnosisRecord, updatedParticipant?: ParticipantRecord) => {
+  const updateDbAndCache = (updater: (prev: StudioDatabase) => StudioDatabase) => {
     setDb((prev) => {
+      const next = updater(prev);
+      saveLocalStudioCache(next);
+      return next;
+    });
+  };
+
+  const handleDiagnosisSaved = (record: DiagnosisRecord, updatedParticipant?: ParticipantRecord) => {
+    updateDbAndCache((prev) => {
       const exists = prev.DIAGNOSIS_AWAL.some((d) => d.participantId === record.participantId);
       return {
         ...prev,
@@ -239,7 +267,7 @@ export default function App() {
   };
 
   const handleCharacterSaved = (record: CharacterRecord) => {
-    setDb((prev) => {
+    updateDbAndCache((prev) => {
       const exists = prev.KARAKTER_AI.some((c) => c.participantId === record.participantId);
       return {
         ...prev,
@@ -258,7 +286,7 @@ export default function App() {
   };
 
   const handleStoryboardSaved = (record: StoryboardRecord) => {
-    setDb((prev) => {
+    updateDbAndCache((prev) => {
       const exists = prev.STORYBOARD.some((s) => s.participantId === record.participantId);
       return {
         ...prev,
@@ -277,7 +305,7 @@ export default function App() {
   };
 
   const handleProgressUpdated = (record: LearningProgressRecord) => {
-    setDb((prev) => {
+    updateDbAndCache((prev) => {
       const exists = prev.PROGRES_BELAJAR.some((p) => p.participantId === record.participantId);
       return {
         ...prev,
@@ -290,7 +318,7 @@ export default function App() {
   };
 
   const handleEvaluationSaved = (record: FinalEvaluationRecord) => {
-    setDb((prev) => {
+    updateDbAndCache((prev) => {
       const exists = prev.EVALUASI_AKHIR.some((e) => e.participantId === record.participantId);
       return {
         ...prev,

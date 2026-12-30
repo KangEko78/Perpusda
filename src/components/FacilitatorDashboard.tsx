@@ -32,6 +32,7 @@ import type {
 import { CODE_GS_TEMPLATE, SETUP_GUIDES, STANDALONE_INDEX_HTML } from '../data/gasTemplates.ts';
 import { SPEAKER_MODULES } from '../data/curriculum.ts';
 import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel.tsx';
+import { removeParticipantFromLocalCache } from '../lib/localCache.ts';
 
 interface FacilitatorDashboardProps {
   db: StudioDatabase;
@@ -262,6 +263,7 @@ export const FacilitatorDashboard: React.FC<FacilitatorDashboardProps> = ({ db, 
         | { configured?: boolean; ok?: boolean; result?: { deletedCount?: number }; error?: string }
         | undefined;
 
+      removeParticipantFromLocalCache(targetId);
       setDeleteTarget(null);
       onRefresh();
 

@@ -75,7 +75,15 @@ export interface CharacterRecord {
 
 export interface StoryboardScene {
   sceneNumber: number;
-  stageLabel: 'Introduction' | 'The Problem' | 'The Challenge' | 'The Action' | 'The Resolution';
+  stageLabel:
+    | 'Introduction'
+    | 'The Problem'
+    | 'The Challenge'
+    | 'The Action'
+    | 'The Resolution'
+    | 'The Problem & Action'
+    | 'Pembuka & Masalah'
+    | 'Aksi & Penyelesaian';
   judulAdegan: string;
   deskripsiVisual: string;
   dialog: string;

@@ -49,16 +49,42 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
     ISLAMIC_HERO_PRESETS[0].pesanMoral
   );
 
-  const buildStoryboardPromptTemplate = () => {
+  const [sceneCount, setSceneCount] = useState<3 | 4 | 5>(() => {
+    const saved = existingStoryboard?.scenes?.length;
+    if (saved === 3 || saved === 4 || saved === 5) return saved;
+    return 4;
+  });
+
+  const STAGE_STRUCTURES: Record<3 | 4 | 5, string> = {
+    3: '1. Introduction, 2. The Problem & Action, 3. The Resolution',
+    4: '1. Introduction, 2. The Problem, 3. The Action, 4. The Resolution',
+    5: '1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution',
+  };
+
+  const ESTIMATED_CREDITS_PER_SCENE = 10; // Estimasi mode hemat Veo Fast (±5 detik/klip)
+  const estimatedTotalCredits = sceneCount * ESTIMATED_CREDITS_PER_SCENE;
+  const remainingCredits = Math.max(0, 50 - estimatedTotalCredits);
+
+  const buildStoryboardPromptTemplate = (
+    nextLatar = latarCerita,
+    nextKonflik = konflikCerita,
+    nextPesan = pesanMoral,
+    nextCount: 3 | 4 | 5 = sceneCount,
+    extraNote = ''
+  ) => {
     const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
     const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
-    return `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${latarCerita}. Konflik utama: ${konflikCerita}. Pesan positif: ${pesanMoral}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`;
+    const perClip = Math.floor(50 / nextCount);
+    return `Buatkan storyboard animasi ${nextCount} adegan berurutan (${STAGE_STRUCTURES[nextCount]}) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${nextLatar}. Konflik utama: ${nextKonflik}. Pesan positif: ${nextPesan}.${
+      extraNote ? ` ${extraNote}` : ''
+    } ATURAN WAJIB: (1) Semua percakapan/dialog antar tokoh WAJIB ditampilkan dalam Bahasa Indonesia yang santun, singkat (maks 12 kata), dan natural di setiap adegan serta tertulis langsung di promptVideo Google Flow. (2) Total biaya Google Flow TIDAK BOLEH LEBIH DARI 50 KREDIT (maks ${perClip} kredit/klip, mode hemat Veo Fast ±5 detik, 1 aksi tunggal per adegan). Sertakan nuansa hangat menyambut Ramadhan, deskripsi visual konsisten, gerakan karakter, gerakan kamera, dan prompt video siap pakai untuk setiap adegan.`;
   };
 
   const [editableStoryboardPrompt, setEditableStoryboardPrompt] = useState<string>(
     prefilledPrompt || buildStoryboardPromptTemplate()
   );
   const [copiedTemplate, setCopiedTemplate] = useState(false);
+  const [copiedSceneIdx, setCopiedSceneIdx] = useState<number | null>(null);
   const [twistIdx, setTwistIdx] = useState(0);
   const [storyPresetTab, setStoryPresetTab] = useState<'doa' | 'tokoh'>('tokoh');
   const [selectedDoaId, setSelectedDoaId] = useState<string>('');
@@ -121,20 +147,33 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
           promptKonsistensi: fallbackAnchor,
           propertiAndalan: character?.propertiAndalan || selectedHero?.properti || 'lentera Ramadhan bercahaya',
           latarCerita,
+          sceneCount,
           customPrompt: editableStoryboardPrompt.trim(),
         }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setErrorMsg(json.error || 'Gagal membuat storyboard 5 adegan.');
+        setErrorMsg(json.error || `Gagal membuat storyboard ${sceneCount} adegan.`);
       } else {
         setDraft(json.storyboard);
-        setStatusMsg('Storyboard 5 adegan selesai dibuat! Edit tiap adegan lalu simpan atau ekspor PDF.');
+        setStatusMsg(
+          `Storyboard ${sceneCount} adegan dengan percakapan Bahasa Indonesia siap! (Estimasi ±${estimatedTotalCredits} kredit Flow ≤ 50).`
+        );
       }
     } catch {
       setErrorMsg('Gagal menghubungi server AI.');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleCopyScenePrompt = async (idx: number, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSceneIdx(idx);
+      setTimeout(() => setCopiedSceneIdx(null), 1800);
+    } catch {
+      setCopiedSceneIdx(null);
     }
   };
 
@@ -172,7 +211,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
       } else {
         setDraft(json.storyboard);
         onSaved(json.storyboard);
-        setStatusMsg('Storyboard 5 adegan tersimpan ke database!');
+        setStatusMsg(`Storyboard ${json.storyboard.scenes.length} adegan (≤50 kredit Flow) tersimpan!`);
       }
     } catch {
       setErrorMsg('Gagal menghubungi server.');
@@ -244,14 +283,15 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
-              Pos 05 · Lembah Cerita · Menyusun Cerita 5 Adegan (Storyboard)
+              Pos 05 · Lembah Cerita · Storyboard Hemat (Maks 50 Kredit Flow)
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-              Rancang Cerita 5 Adegan dengan Prompt Sendiri
+              Rancang {sceneCount} Adegan dengan Percakapan Bahasa Indonesia
             </h2>
             <p className="text-sm sm:text-base text-slate-200 mt-1.5 max-w-3xl leading-relaxed">
-              Isi 3 kotak ide cerita di bawah (tempat, masalah, dan pesan baik), lalu lihat template
-              perintah AI langsung berubah menjadi 5 adegan cerita seru!
+              Pilih jumlah adegan agar total tidak melewati <strong>50 kredit Google Flow</strong>.
+              Setiap prompt otomatis menyertakan percakapan <strong>Bahasa Indonesia</strong> yang
+              ramah anak dan siap ditempel ke Flow!
             </p>
           </div>
           {draft && (
@@ -278,6 +318,59 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
           </div>
         </div>
 
+        {/* Google Flow 50-Credit Budget & Scene Count Selector */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#070B14]/85 border border-emerald-400/35 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-emerald-300">
+                Pengatur Adegan &amp; Anggaran Kredit Google Flow (Maks 50 Kredit)
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Gunakan mode hemat <strong>Veo Fast (±5 detik, ±10 kredit/klip)</strong> agar tidak melebihi batas 50 kredit.
+              </p>
+            </div>
+            <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-bold text-emerald-200 tabular-nums">
+              Estimasi: {estimatedTotalCredits} / 50 Kredit Flow
+              {remainingCredits > 0 ? ` · Sisa ${remainingCredits} cadangan` : ' · Batas pas!'}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {([
+              { count: 3 as const, label: '3 Adegan (Paling Hemat)', note: '±30 kredit · sisa 20 untuk revisi' },
+              { count: 4 as const, label: '4 Adegan (Direkomendasikan)', note: '±40 kredit · sisa 10 untuk revisi' },
+              { count: 5 as const, label: '5 Adegan (Pas 50 Kredit)', note: '±50 kredit · wajib mode hemat' },
+            ]).map((opt) => {
+              const active = sceneCount === opt.count;
+              return (
+                <button
+                  key={opt.count}
+                  type="button"
+                  onClick={() => {
+                    setSceneCount(opt.count);
+                    setEditableStoryboardPrompt(
+                      buildStoryboardPromptTemplate(latarCerita, konflikCerita, pesanMoral, opt.count)
+                    );
+                    setStatusMsg(
+                      `Jumlah adegan diubah ke ${opt.count} adegan (±${opt.count * 10} kredit Flow ≤ 50) dengan percakapan Bahasa Indonesia.`
+                    );
+                  }}
+                  className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-emerald-400 border-emerald-400 text-slate-950'
+                      : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="text-xs sm:text-sm font-bold">{opt.label}</div>
+                  <div className={`text-xs mt-0.5 ${active ? 'text-slate-900/85 font-semibold' : 'text-slate-400'}`}>
+                    {opt.note}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Plot Twist Imagination Challenge Card */}
         <div className="p-4 sm:p-5 rounded-2xl bg-[#070B14]/80 border border-amber-400/30 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -301,12 +394,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             onClick={() => {
               setKonflikCerita(activeTwist.konflik);
               setPesanMoral(activeTwist.pesan);
-              const nama = character?.namaKarakter || '[Nama Karakter]';
-              const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
               setEditableStoryboardPrompt(
-                `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${latarCerita}. Konflik utama: ${activeTwist.konflik}. Pesan positif: ${activeTwist.pesan}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                buildStoryboardPromptTemplate(latarCerita, activeTwist.konflik, activeTwist.pesan, sceneCount)
               );
-              setStatusMsg(`Plot Twist "${activeTwist.judul}" dimasukkan ke ide cerita dan prompt!`);
+              setStatusMsg(`Plot Twist "${activeTwist.judul}" dimasukkan ke ide cerita dan prompt ${sceneCount} adegan!`);
             }}
             className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 cursor-pointer transition-colors"
           >
@@ -358,12 +449,16 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                         setLatarCerita(doa.latarCerita);
                         setKonflikCerita(doa.konflikCerita);
                         setPesanMoral(`${doa.pesanMoral} serta membiasakan ${doa.judul}`);
-                        const nama = character?.namaKarakter || '[Nama Karakter]';
-                        const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
                         setEditableStoryboardPrompt(
-                          `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${doa.latarCerita}. Konflik utama: ${doa.konflikCerita}. Pesan positif: ${doa.pesanMoral}. Di adegan puncak/penutup, tokoh membaca ${doa.judul} dengan dialog ramah anak: "${doa.latin}" ("${doa.arti}"). Sertakan deskripsi visual konsisten, gerakan karakter (${doa.poseKarakterId}), gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                          buildStoryboardPromptTemplate(
+                            doa.latarCerita,
+                            doa.konflikCerita,
+                            `${doa.pesanMoral} serta membiasakan ${doa.judul}`,
+                            sceneCount,
+                            `Pada adegan penutup, tokoh membaca ${doa.judul} dengan percakapan Bahasa Indonesia/doa: "${doa.latin}" ("${doa.arti}").`
+                          )
                         );
-                        setStatusMsg(`Misi "${doa.judul}" siap di Storyboard! Kamu bisa mengedit teksnya sebelum Generate.`);
+                        setStatusMsg(`Misi "${doa.judul}" siap (${sceneCount} adegan, ≤50 kredit Flow)!`);
                       }}
                       className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                         active
@@ -404,12 +499,16 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                         setLatarCerita(hero.latarCerita);
                         setKonflikCerita(hero.konflikCerita);
                         setPesanMoral(hero.pesanMoral);
-                        const nama = character?.namaKarakter || `Pahlawan Muda ala ${hero.nama}`;
-                        const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
                         setEditableStoryboardPrompt(
-                          `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}) yang meneladani ${hero.nama} (${hero.julukan}). Latar cerita: ${hero.latarCerita}. Konflik utama: ${hero.konflikCerita}. Pesan moral wajib untuk anak: ${hero.pesanMoral} Sertakan nuansa hangat Ramadhan, deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                          buildStoryboardPromptTemplate(
+                            hero.latarCerita,
+                            hero.konflikCerita,
+                            hero.pesanMoral,
+                            sceneCount,
+                            `Tokoh meneladani ${hero.nama} (${hero.julukan}).`
+                          )
                         );
-                        setStatusMsg(`Kisah teladan "${hero.nama}" siap di Storyboard!`);
+                        setStatusMsg(`Kisah teladan "${hero.nama}" siap (${sceneCount} adegan, ≤50 kredit Flow)!`);
                       }}
                       className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                         active
@@ -452,12 +551,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 setLatarCerita(l.text);
                 setKonflikCerita(k.text);
                 setPesanMoral(p.text);
-                const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
-                const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
                 setEditableStoryboardPrompt(
-                  `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${l.text}. Konflik utama: ${k.text}. Pesan positif: ${p.text}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                  buildStoryboardPromptTemplate(l.text, k.text, p.text, sceneCount)
                 );
-                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap dirangkai!`);
+                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap (${sceneCount} adegan, ≤50 kredit Flow)!`);
               }}
               className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-200 text-xs font-bold hover:bg-sky-500/25 cursor-pointer"
             >
@@ -475,10 +572,8 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     type="button"
                     onClick={() => {
                       setLatarCerita(item.text);
-                      const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
-                      const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
                       setEditableStoryboardPrompt(
-                        `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${item.text}. Konflik utama: ${konflikCerita}. Pesan positif: ${pesanMoral}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                        buildStoryboardPromptTemplate(item.text, konflikCerita, pesanMoral, sceneCount)
                       );
                     }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
@@ -501,10 +596,8 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     type="button"
                     onClick={() => {
                       setKonflikCerita(item.text);
-                      const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
-                      const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
                       setEditableStoryboardPrompt(
-                        `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${latarCerita}. Konflik utama: ${item.text}. Pesan positif: ${pesanMoral}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                        buildStoryboardPromptTemplate(latarCerita, item.text, pesanMoral, sceneCount)
                       );
                     }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
@@ -527,10 +620,8 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     type="button"
                     onClick={() => {
                       setPesanMoral(item.text);
-                      const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
-                      const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
                       setEditableStoryboardPrompt(
-                        `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${latarCerita}. Konflik utama: ${konflikCerita}. Pesan positif: ${item.text}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                        buildStoryboardPromptTemplate(latarCerita, konflikCerita, item.text, sceneCount)
                       );
                     }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
@@ -622,9 +713,9 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
               <span>{character ? 'Tokoh Terkunci' : 'Siap Praktik Langsung (Pakai Tokoh Pilihan)'}</span>
             </span>
             <span aria-hidden="true">·</span>
-            <span>5 Adegan Lengkap</span>
+            <span>{sceneCount} Adegan · ±{estimatedTotalCredits} Kredit Flow (≤50)</span>
             <span aria-hidden="true">·</span>
-            <span>{editableStoryboardPrompt.trim().length >= 120 ? 'Prompt Detail Siap' : 'Tambah Detail Lagi'}</span>
+            <span>Dialog Bahasa Indonesia</span>
           </div>
           <button
             type="button"
@@ -633,7 +724,13 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             className="min-h-[48px] inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {draft ? <RefreshCw className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
-            <span>{generating ? 'Menyusun 5 Adegan...' : draft ? 'Generate Ulang dari Prompt Ini' : 'Buat Storyboard AI'}</span>
+            <span>
+              {generating
+                ? `Menyusun ${sceneCount} Adegan...`
+                : draft
+                ? `Generate Ulang (${sceneCount} Adegan)`
+                : `Buat Storyboard ${sceneCount} Adegan`}
+            </span>
           </button>
         </div>
 
@@ -688,14 +785,22 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-white">
                 <Clapperboard className="w-4 h-4 text-amber-400" />
-                <span>Strip Komik 5 Panel (Klik Panel untuk Mengedit Adegan)</span>
+                <span>Strip Komik {draft.scenes.length} Panel (Klik Panel untuk Mengedit Adegan)</span>
               </div>
               <span className="text-xs text-slate-400">
                 Tokoh: {character?.namaKarakter || 'Pahlawan Muda'}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 ${
+                draft.scenes.length === 3
+                  ? 'lg:grid-cols-3'
+                  : draft.scenes.length === 4
+                  ? 'lg:grid-cols-4'
+                  : 'lg:grid-cols-5'
+              } gap-3`}
+            >
               {draft.scenes.map((scene, idx) => {
                 const cA = character?.paletWarna?.[0] || '#0284C7';
                 const cB = character?.paletWarna?.[1] || '#F59E0B';
@@ -824,14 +929,28 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Prompt Video Siap Pakai (Google Flow — Bisa Dimodifikasi)
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-slate-400">
+                      Prompt Video Siap Pakai Google Flow (Dengan Percakapan Bahasa Indonesia · Hemat ≤{Math.floor(50 / Math.max(1, draft.scenes.length))} Kredit)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyScenePrompt(idx, scene.promptVideo)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/40 text-amber-200 text-xs font-semibold hover:bg-amber-400/25 cursor-pointer shrink-0"
+                    >
+                      {copiedSceneIdx === idx ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      <span>{copiedSceneIdx === idx ? 'Tersalin!' : 'Salin Prompt Video'}</span>
+                    </button>
+                  </div>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={scene.promptVideo}
                     onChange={(e) => updateScene(idx, 'promptVideo', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-white/15 bg-[#070B14] text-sky-200 font-mono text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-white/15 bg-[#070B14] text-sky-200 font-mono text-xs leading-relaxed"
                   />
                 </div>
               </article>
