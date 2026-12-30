@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -22,6 +21,7 @@ import {
   signOutGoogleSheets,
   subscribeGoogleAuth,
   syncStudioDatabaseToSheet,
+  type GoogleAccountUser,
   type SpreadsheetOverview,
 } from '../lib/googleSheets.ts';
 
@@ -31,7 +31,7 @@ interface GoogleSheetsSyncPanelProps {
 }
 
 export const GoogleSheetsSyncPanel: React.FC<GoogleSheetsSyncPanelProps> = ({ db, onRefresh }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<GoogleAccountUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(() => getCachedSheetsAccessToken());
   const [sheetIdInput, setSheetIdInput] = useState<string>(DEFAULT_GOOGLE_SHEET_ID);
   const [overview, setOverview] = useState<SpreadsheetOverview | null>(null);

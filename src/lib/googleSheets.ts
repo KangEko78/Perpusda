@@ -1,13 +1,3 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
 import type {
   CharacterImagination,
   CharacterRecord,
@@ -27,7 +17,16 @@ export const DEFAULT_GOOGLE_SHEET_ID =
   (import.meta.env.VITE_GOOGLE_SHEET_ID as string | undefined)?.trim() ||
   '1UL7alOG9L9E-SLARo4BkqTATUgdfIZvLU_F1yEiTZx8';
 
-export const GOOGLE_SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+export const GOOGLE_OAUTH_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID as string | undefined)?.trim() || '';
+
+export const GOOGLE_SHEETS_SCOPE =
+  'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+
+export interface GoogleAccountUser {
+  email: string;
+  displayName: string;
+}
 
 export const SHEET_HEADERS = {
   PESERTA: [
@@ -98,11 +97,87 @@ export const SHEET_HEADERS = {
   ],
 } as const;
 
-const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(firebaseApp);
+interface GisTokenResponse {
+  access_token?: string;
+  error?: string;
+  error_description?: string;
+}
 
-// Simpan token hanya di memori (tidak pernah di localStorage/sessionStorage).
+interface GisTokenClient {
+  requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
+}
+
+interface GisGlobal {
+  accounts?: {
+    oauth2?: {
+      initTokenClient: (config: {
+        client_id: string;
+        scope: string;
+        callback: (resp: GisTokenResponse) => void;
+        error_callback?: (err: { type?: string; message?: string }) => void;
+      }) => GisTokenClient;
+      revoke: (token: string, done?: () => void) => void;
+    };
+  };
+}
+
+// Simpan token & profil hanya di memori (tidak pernah di localStorage/sessionStorage).
 let cachedAccessToken: string | null = null;
+let currentGoogleUser: GoogleAccountUser | null = null;
+const authListeners = new Set<(user: GoogleAccountUser | null) => void>();
+
+function notifyAuthListeners(): void {
+  authListeners.forEach((cb) => cb(currentGoogleUser));
+}
+
+function loadGoogleIdentityScript(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const win = window as unknown as { google?: GisGlobal };
+    if (win.google?.accounts?.oauth2) {
+      resolve();
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-gis-client="true"]'
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => reject(new Error('Gagal memuat skrip Google Sign-In. Periksa koneksi internet Anda.')),
+        { once: true }
+      );
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.gisClient = 'true';
+    script.onload = () => resolve();
+    script.onerror = () =>
+      reject(new Error('Gagal memuat skrip Google Sign-In. Periksa koneksi internet Anda.'));
+    document.head.appendChild(script);
+  });
+}
+
+async function fetchGoogleProfile(accessToken: string): Promise<GoogleAccountUser> {
+  try {
+    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) {
+      return { email: 'Akun Google Terhubung', displayName: 'Pengguna Google' };
+    }
+    const profile = (await res.json()) as { email?: string; name?: string };
+    return {
+      email: profile.email || 'Akun Google Terhubung',
+      displayName: profile.name || profile.email || 'Pengguna Google',
+    };
+  } catch {
+    return { email: 'Akun Google Terhubung', displayName: 'Pengguna Google' };
+  }
+}
 
 export function getCachedSheetsAccessToken(): string | null {
   return cachedAccessToken;
@@ -110,44 +185,96 @@ export function getCachedSheetsAccessToken(): string | null {
 
 export function clearCachedSheetsAccessToken(): void {
   cachedAccessToken = null;
+  currentGoogleUser = null;
+  notifyAuthListeners();
 }
 
-export function subscribeGoogleAuth(callback: (user: User | null) => void): () => void {
-  return onAuthStateChanged(auth, callback);
+export function subscribeGoogleAuth(
+  callback: (user: GoogleAccountUser | null) => void
+): () => void {
+  authListeners.add(callback);
+  callback(currentGoogleUser);
+  return () => {
+    authListeners.delete(callback);
+  };
 }
 
 export async function signInWithGoogleForSheets(): Promise<{
-  user: User;
+  user: GoogleAccountUser;
   accessToken: string;
 }> {
-  const provider = new GoogleAuthProvider();
-  provider.addScope(GOOGLE_SHEETS_SCOPE);
-  provider.setCustomParameters({ prompt: 'select_account' });
-
-  try {
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    const accessToken = credential?.accessToken;
-    if (!accessToken) {
-      throw new Error('Token akses Google Sheets tidak diterima. Silakan coba masuk kembali.');
-    }
-    cachedAccessToken = accessToken;
-    return { user: result.user, accessToken };
-  } catch (err: unknown) {
-    const code = (err as { code?: string })?.code;
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      throw new Error('Proses masuk dibatalkan sebelum selesai.');
-    }
-    if (code === 'auth/popup-blocked') {
-      throw new Error('Jendela masuk Google diblokir oleh browser. Izinkan pop-up untuk melanjutkan.');
-    }
-    throw err instanceof Error ? err : new Error('Gagal masuk dengan akun Google.');
+  if (!GOOGLE_OAUTH_CLIENT_ID) {
+    throw new Error(
+      'Login Google langsung belum diaktifkan. Tambahkan Environment Variable VITE_GOOGLE_OAUTH_CLIENT_ID di pengaturan Vercel, atau gunakan sinkronisasi otomatis lewat Google Apps Script Webhook (APPS_SCRIPT_WEBHOOK_URL) tanpa Firebase.'
+    );
   }
+
+  await loadGoogleIdentityScript();
+  const win = window as unknown as { google?: GisGlobal };
+  const oauth2 = win.google?.accounts?.oauth2;
+  if (!oauth2) {
+    throw new Error('Layanan Google Identity belum siap. Silakan muat ulang halaman.');
+  }
+
+  const accessToken = await new Promise<string>((resolve, reject) => {
+    const client = oauth2.initTokenClient({
+      client_id: GOOGLE_OAUTH_CLIENT_ID,
+      scope: GOOGLE_SHEETS_SCOPE,
+      callback: (resp) => {
+        if (resp.error || !resp.access_token) {
+          if (resp.error === 'access_denied') {
+            reject(new Error('Izin akses Google Sheets ditolak atau dibatalkan.'));
+            return;
+          }
+          reject(
+            new Error(
+              resp.error_description ||
+                resp.error ||
+                'Token akses Google Sheets tidak diterima. Silakan coba masuk kembali.'
+            )
+          );
+          return;
+        }
+        resolve(resp.access_token);
+      },
+      error_callback: (err) => {
+        if (err.type === 'popup_closed') {
+          reject(new Error('Proses masuk dibatalkan sebelum selesai.'));
+          return;
+        }
+        if (err.type === 'popup_failed_to_open') {
+          reject(
+            new Error('Jendela masuk Google diblokir oleh browser. Izinkan pop-up untuk melanjutkan.')
+          );
+          return;
+        }
+        reject(new Error(err.message || 'Gagal membuka jendela login Google.'));
+      },
+    });
+    client.requestAccessToken({ prompt: 'select_account' });
+  });
+
+  const user = await fetchGoogleProfile(accessToken);
+  cachedAccessToken = accessToken;
+  currentGoogleUser = user;
+  notifyAuthListeners();
+  return { user, accessToken };
 }
 
 export async function signOutGoogleSheets(): Promise<void> {
+  const tokenToRevoke = cachedAccessToken;
   cachedAccessToken = null;
-  await signOut(auth);
+  currentGoogleUser = null;
+  notifyAuthListeners();
+
+  if (tokenToRevoke && typeof window !== 'undefined') {
+    const win = window as unknown as { google?: GisGlobal };
+    try {
+      win.google?.accounts?.oauth2?.revoke(tokenToRevoke);
+    } catch {
+      // Abaikan jika skrip GIS belum dimuat
+    }
+  }
 }
 
 export function extractSpreadsheetId(rawInput: string): string {
