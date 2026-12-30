@@ -99,10 +99,15 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
   const handleGenerate = async () => {
     setErrorMsg('');
     setStatusMsg('');
-    if (!character) {
-      setErrorMsg('Selesaikan dan simpan Karakter 3D terlebih dahulu agar konsistensi tokoh terjaga.');
-      return;
-    }
+
+    const fallbackName =
+      character?.namaKarakter ||
+      (selectedHero ? `Pahlawan Muda ala ${selectedHero.nama}` : 'Pahlawan Muda Ramadhan');
+    const fallbackAnchor =
+      character?.promptKonsistensi ||
+      (selectedHero
+        ? `3D Pixar-style Indonesian kid hero inspired by ${selectedHero.nama}, wearing modest ${selectedHero.warna} outfit with ${selectedHero.properti}`
+        : '3D Pixar-style Indonesian kid hero wearing modest colorful outfit with glowing Ramadhan lantern');
 
     setGenerating(true);
     try {
@@ -111,10 +116,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           participantId: participant?.participantId || 'PREVIEW',
-          characterId: character.characterId,
-          namaKarakter: character.namaKarakter,
-          promptKonsistensi: character.promptKonsistensi,
-          propertiAndalan: character.propertiAndalan,
+          characterId: character?.characterId || 'CHR-PRAKTIK',
+          namaKarakter: fallbackName,
+          promptKonsistensi: fallbackAnchor,
+          propertiAndalan: character?.propertiAndalan || selectedHero?.properti || 'lentera Ramadhan bercahaya',
           latarCerita,
           customPrompt: editableStoryboardPrompt.trim(),
         }),
@@ -239,7 +244,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
-              Langkah 04 · Menyusun Cerita 5 Adegan (Storyboard)
+              Pos 05 · Lembah Cerita · Menyusun Cerita 5 Adegan (Storyboard)
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
               Rancang Cerita 5 Adegan dengan Prompt Sendiri
@@ -468,7 +473,14 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                   <button
                     key={item.label}
                     type="button"
-                    onClick={() => setLatarCerita(item.text)}
+                    onClick={() => {
+                      setLatarCerita(item.text);
+                      const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
+                      const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
+                      setEditableStoryboardPrompt(
+                        `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${item.text}. Konflik utama: ${konflikCerita}. Pesan positif: ${pesanMoral}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                      );
+                    }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                       latarCerita === item.text
                         ? 'bg-sky-400 border-sky-400 text-slate-950'
@@ -487,7 +499,14 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                   <button
                     key={item.label}
                     type="button"
-                    onClick={() => setKonflikCerita(item.text)}
+                    onClick={() => {
+                      setKonflikCerita(item.text);
+                      const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
+                      const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
+                      setEditableStoryboardPrompt(
+                        `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${latarCerita}. Konflik utama: ${item.text}. Pesan positif: ${pesanMoral}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                      );
+                    }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                       konflikCerita === item.text
                         ? 'bg-amber-400 border-amber-400 text-slate-950'
@@ -506,7 +525,14 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                   <button
                     key={item.label}
                     type="button"
-                    onClick={() => setPesanMoral(item.text)}
+                    onClick={() => {
+                      setPesanMoral(item.text);
+                      const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
+                      const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
+                      setEditableStoryboardPrompt(
+                        `Buatkan storyboard animasi 5 adegan berurutan (1. Introduction, 2. The Problem, 3. The Challenge, 4. The Action, 5. The Resolution) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${latarCerita}. Konflik utama: ${konflikCerita}. Pesan positif: ${item.text}. Sertakan nuansa hangat menyambut bulan Ramadhan (akhlak santun, cahaya lentera senja yang lembut, serta semangat saling menolong), deskripsi visual konsisten, dialog ramah anak, gerakan karakter, gerakan kamera, dan prompt video Google Flow untuk setiap adegan.`
+                      );
+                    }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                       pesanMoral === item.text
                         ? 'bg-emerald-400 border-emerald-400 text-slate-950'
@@ -593,7 +619,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
             <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{character ? 'Tokoh Terkunci' : 'Simpan Tokoh Dulu'}</span>
+              <span>{character ? 'Tokoh Terkunci' : 'Siap Praktik Langsung (Pakai Tokoh Pilihan)'}</span>
             </span>
             <span aria-hidden="true">·</span>
             <span>5 Adegan Lengkap</span>
@@ -602,7 +628,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
           </div>
           <button
             type="button"
-            disabled={generating || !character}
+            disabled={generating}
             onClick={handleGenerate}
             className="min-h-[48px] inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-xl bg-amber-400 text-slate-950 text-sm font-bold hover:bg-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
           >

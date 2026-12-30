@@ -370,7 +370,7 @@ export const HeroHome: React.FC<HeroHomeProps> = ({
               <span>Peta Misi Sutradara Muda ({LEARNING_STAGES.length} Lencana)</span>
             </h2>
             <p className="text-sm sm:text-base text-slate-300 mt-1">
-              Mulai perjalanan secara berurutan dari Pos 01: Basecamp untuk membuka setiap lencana!
+              Semua Pos 01–09 sudah terbuka — klik pos mana saja untuk langsung praktik dan kumpulkan lencanamu!
             </p>
           </div>
 

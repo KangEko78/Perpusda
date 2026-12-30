@@ -1130,8 +1130,8 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
               <span>Pos Aktif</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-[#5C3418]" />
-              <span>Terkunci (Urut dari Pos 01)</span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+              <span>Semua Pos Terbuka (Mode Praktik)</span>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -1149,8 +1149,8 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({
                 <span>{isMoving ? 'Sedang Berjalan...' : 'Putar Ulang Perjalanan'}</span>
               </button>
             )}
-            <div className="font-mono font-semibold text-xs text-[#5C3418]">
-              Wajib berurutan: Pos 01 → Pos 09
+            <div className="font-mono font-semibold text-xs text-emerald-800">
+              Mode Praktik Bebas · Pos 01 – Pos 09 Siap Dibuka
             </div>
           </div>
         </div>

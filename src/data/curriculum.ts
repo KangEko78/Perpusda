@@ -18,10 +18,13 @@ export const LEARNING_STAGES: {
   { id: 'evaluasi', nomor: '09', judul: 'Evaluasi Akhir', singkat: 'Posttest & refleksi belajar', hari: 'Hari 2' },
 ];
 
+export const OPEN_PRACTICE_MODE = true;
+
 export function isStageUnlocked(
   stageId: LearningStageId,
   completedStages: LearningStageId[]
 ): boolean {
+  if (OPEN_PRACTICE_MODE) return true;
   const idx = LEARNING_STAGES.findIndex((s) => s.id === stageId);
   if (idx <= 0) return true; // Pos 01 (diagnosis) selalu terbuka sebagai titik awal
   for (let i = 0; i < idx; i++) {

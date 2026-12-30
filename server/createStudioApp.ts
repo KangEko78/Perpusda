@@ -1166,7 +1166,7 @@ export function createStudioApp() {
       sanitizeText(req.body?.latarCerita, 240) ||
       'Petualangan ramah lingkungan dan teknologi kreatif di Banyuwangi';
     const propertiAndalan = sanitizeText(req.body?.propertiAndalan, 120);
-    const customPrompt = sanitizeText(req.body?.customPrompt, 1500);
+    const customPrompt = sanitizeText(req.body?.customPrompt, 2400);
 
     const ai = createGeminiClient();
     if (!ai) {
