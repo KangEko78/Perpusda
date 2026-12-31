@@ -89,7 +89,9 @@ export interface StoryboardScene {
   dialog: string;
   gerakanKarakter: string;
   gerakanKamera: string;
+  promptGambar?: string;
   promptVideo: string;
+  imageUrl?: string;
 }
 
 export interface StoryboardRecord {

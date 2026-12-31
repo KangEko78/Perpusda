@@ -78,9 +78,9 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
   const [copiedDoaSubtitle, setCopiedDoaSubtitle] = useState(false);
   const [flowTemplateText, setFlowTemplateText] = useState(
     prefilledPrompt ||
-      `[Unggah Kartu Karakter sebagai Frame Awal] Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${
+      `[Unggah Kartu Karakter sebagai Frame Awal] Video animasi 3D ramah anak, ukuran/rasio video 9:16 (vertikal / portrait). Tokoh ${
         character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`
-      } memakai busana sopan warna ${ISLAMIC_HERO_PRESETS[0].warna} dengan ${ISLAMIC_HERO_PRESETS[0].properti}, berjalan penuh semangat sambil tersenyum ramah di ${ISLAMIC_HERO_PRESETS[0].latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita mulai kebaikan hari ini bersama!"`
+      } memakai busana sopan warna ${ISLAMIC_HERO_PRESETS[0].warna} dengan ${ISLAMIC_HERO_PRESETS[0].properti}, berjalan penuh semangat sambil tersenyum ramah di ${ISLAMIC_HERO_PRESETS[0].latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita mulai kebaikan hari ini bersama!". TANPA musik latar (no background music). TANPA subtitle atau teks di layar (no subtitles, no text overlay).`
   );
 
   const selectedEditDoa = RAMADHAN_DOA_PRESETS.find((d) => d.id === selectedEditDoaId) || RAMADHAN_DOA_PRESETS[0];
@@ -133,7 +133,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
     const nama = character?.namaKarakter || 'Pahlawan Muda Ramadhan';
     const prefix = nextMode === 'Frames to Video' ? '[Unggah Kartu Karakter sebagai Frame Awal] ' : '';
     setFlowTemplateText(
-      `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${nama} ${nextAction} di latar Banyuwangi dengan cahaya hangat lentera Ramadhan. Wajah dan kostum konsisten, ${nextCam}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita terus semangat menebar kebaikan!"`
+      `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 9:16 (vertikal / portrait). Tokoh ${nama} ${nextAction} di latar Banyuwangi dengan cahaya hangat lentera Ramadhan. Wajah dan kostum konsisten, ${nextCam}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita terus semangat menebar kebaikan!". TANPA musik latar (no background music). TANPA subtitle atau teks di layar (no subtitles, no text overlay).`
     );
   };
 
@@ -259,8 +259,10 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                 </h3>
                 <p className="text-sm text-slate-300 mt-1.5 max-w-3xl leading-relaxed">
                   Modifikasi prompt video di bawah (pastikan pengaturan Google Flow memakai ukuran{' '}
-                  <strong className="text-white">16:9 layar lebar</strong> dan dialog{' '}
-                  <strong className="text-white">Bahasa Indonesia</strong>), lalu salin ke Google Flow.
+                  <strong className="text-white">9:16 vertikal</strong>, dialog{' '}
+                  <strong className="text-white">Bahasa Indonesia</strong>,{' '}
+                  <strong className="text-white">tanpa musik latar</strong> &amp;{' '}
+                  <strong className="text-white">tanpa subtitle</strong>), lalu salin ke Google Flow.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -289,7 +291,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
             <div className="p-5 sm:p-6 rounded-2xl bg-[#070B14]/80 border border-white/10 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-base font-bold text-white">
-                  Latihan Modifikasi Template Prompt Google Flow (Bahasa Indonesia · 16:9)
+                  Latihan Modifikasi Template Prompt Google Flow (Bahasa Indonesia · 9:16 · Tanpa BG Musik &amp; Subtitle)
                 </h4>
                 <button
                   type="button"
@@ -344,7 +346,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                             const nama = character?.namaKarakter || 'Pahlawan Muda Ramadhan';
                             const prefix = flowMode === 'Frames to Video' ? '[Unggah Kartu Karakter sebagai Frame Awal] ' : '';
                             setFlowTemplateText(
-                              `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${nama} ${aksiId} di ${doa.latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "${doa.arti}"`
+                              `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 9:16 (vertikal / portrait). Tokoh ${nama} ${aksiId} di ${doa.latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "${doa.arti}". TANPA musik latar (no background music). TANPA subtitle atau teks di layar (no subtitles, no text overlay).`
                             );
                           }}
                           className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
@@ -374,7 +376,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                             const nama = character?.namaKarakter || `Pahlawan Muda ala ${hero.nama}`;
                             const prefix = flowMode === 'Frames to Video' ? '[Unggah Kartu Karakter sebagai Frame Awal] ' : '';
                             setFlowTemplateText(
-                              `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${nama} memakai busana sopan warna ${hero.warna} dan ${aksiId} di ${hero.latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Mari kita selesaikan bersama dengan jujur dan berani!"`
+                              `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 9:16 (vertikal / portrait). Tokoh ${nama} memakai busana sopan warna ${hero.warna} dan ${aksiId} di ${hero.latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Mari kita selesaikan bersama dengan jujur dan berani!". TANPA musik latar (no background music). TANPA subtitle atau teks di layar (no subtitles, no text overlay).`
                             );
                           }}
                           className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${

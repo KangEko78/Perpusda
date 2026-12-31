@@ -75,9 +75,9 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
     const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
     const anchor = character?.promptKonsistensi || `Anak Indonesia ramah memakai busana sopan dengan properti ${character?.propertiAndalan || 'lentera Ramadhan bercahaya'}`;
     const perClip = Math.floor(50 / nextCount);
-    return `Buatkan storyboard animasi ${nextCount} adegan berurutan (${STAGE_STRUCTURES[nextCount]}) untuk tokoh "${nama}" (referensi karakter: ${anchor}). Latar cerita: ${nextLatar}. Konflik utama: ${nextKonflik}. Pesan positif: ${nextPesan}.${
+    return `Buatkan storyboard animasi ${nextCount} adegan berurutan (${STAGE_STRUCTURES[nextCount]}) dalam bentuk rancangan panel gambar & prompt video untuk tokoh "${nama}" (referensi karakter: ${anchor}). Latar cerita: ${nextLatar}. Konflik utama: ${nextKonflik}. Pesan positif: ${nextPesan}.${
       extraNote ? ` ${extraNote}` : ''
-    } ATURAN WAJIB: (1) SELURUH isi hasil termasuk promptVideo WAJIB ditulis 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris; jika referensi karakter berbahasa Inggris, terjemahkan ke Bahasa Indonesia). (2) Semua percakapan/dialog antar tokoh WAJIB dalam Bahasa Indonesia yang santun, singkat (maks 12 kata), dan tertulis langsung di setiap promptVideo dengan perintah suara: Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "...". (3) Ukuran/rasio video WAJIB 16:9 (layar lebar / horizontal) untuk semua adegan. (4) Total biaya Google Flow TIDAK BOLEH LEBIH DARI 50 KREDIT (maks ${perClip} kredit/klip, mode hemat Veo Fast ±5 detik, 1 aksi tunggal per adegan). Sertakan nuansa hangat menyambut Ramadhan, deskripsi visual konsisten, gerakan karakter, gerakan kamera, dan prompt video siap tempel.`;
+    } ATURAN WAJIB: (1) SELURUH isi hasil termasuk promptGambar dan promptVideo WAJIB ditulis 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris; jika referensi karakter berbahasa Inggris, terjemahkan ke Bahasa Indonesia). (2) Ukuran/rasio gambar dan video WAJIB 9:16 (vertikal / portrait). (3) Semua percakapan/dialog antar tokoh WAJIB dalam Bahasa Indonesia yang santun, singkat (maks 12 kata), dan tertulis langsung di setiap promptVideo dengan perintah suara: Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "...". (4) LARANGAN KERAS: JANGAN generate musik latar (tanpa BG music / no background music) dan JANGAN generate subtitle atau teks apa pun di layar (no subtitles, no captions, no text overlay). (5) Total biaya Google Flow TIDAK BOLEH LEBIH DARI 50 KREDIT (maks ${perClip} kredit/klip, mode hemat Veo Fast ±5 detik, 1 aksi tunggal per adegan). Sertakan nuansa hangat menyambut Ramadhan, deskripsi visual konsisten, gerakan karakter, gerakan kamera, promptGambar (9:16 tanpa teks), dan promptVideo siap tempel.`;
   };
 
   const [editableStoryboardPrompt, setEditableStoryboardPrompt] = useState<string>(
@@ -185,7 +185,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
       } else {
         setDraft(json.storyboard);
         setStatusMsg(
-          `Storyboard ${sceneCount} adegan (100% Bahasa Indonesia · rasio 16:9) siap! Estimasi ±${estimatedTotalCredits} kredit Flow ≤ 50.`
+          `Storyboard ${sceneCount} adegan (9:16 · Bahasa Indonesia · tanpa musik latar & subtitle) siap! Estimasi ±${estimatedTotalCredits} kredit Flow ≤ 50.`
         );
       }
     } catch {
@@ -279,7 +279,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
     doc.text(
       `Peserta: ${participant?.nama || 'Siswa'} (${participant?.participantId || '-'}) | Karakter: ${
         character?.namaKarakter || '-'
-      } | Rasio Video: 16:9 (Layar Lebar)`,
+      } | Rasio: 9:16 (Vertikal) | Tanpa BG Musik & Subtitle`,
       margin,
       y
     );
@@ -327,12 +327,13 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
               Pos 05 · Lembah Cerita · Storyboard Hemat (Maks 50 Kredit Flow)
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-              Rancang {sceneCount} Adegan · Bahasa Indonesia · Rasio 16:9
+              Rancang {sceneCount} Adegan · Bahasa Indonesia · Rasio 9:16
             </h2>
             <p className="text-sm sm:text-base text-slate-200 mt-1.5 max-w-3xl leading-relaxed">
               Pilih jumlah adegan agar total tidak melewati <strong>50 kredit Google Flow</strong>.
-              Seluruh prompt video ditulis dalam <strong>Bahasa Indonesia</strong> lengkap dengan
-              percakapan tokoh dan ukuran video <strong>16:9 (layar lebar)</strong>.
+              Prompt gambar &amp; video disusun dalam <strong>Bahasa Indonesia</strong> ukuran{' '}
+              <strong>9:16 (vertikal)</strong>, lengkap dengan dialog tokoh,{' '}
+              <strong>tanpa musik latar</strong> dan <strong>tanpa subtitle</strong>.
             </p>
           </div>
           {draft && (
@@ -367,7 +368,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 Pengatur Adegan &amp; Anggaran Kredit Google Flow (Maks 50 Kredit)
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
-                Gunakan mode hemat <strong>Veo Fast (±5 detik, ±10 kredit/klip)</strong> dengan ukuran video <strong>16:9 (layar lebar)</strong> agar tidak melebihi batas 50 kredit.
+                Gunakan mode hemat <strong>Veo Fast (±5 detik, ±10 kredit/klip)</strong> dengan ukuran video <strong>9:16 (vertikal)</strong>, <strong>tanpa musik latar</strong> &amp; <strong>tanpa subtitle</strong>.
               </p>
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-bold text-emerald-200 tabular-nums">
@@ -394,7 +395,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                       buildStoryboardPromptTemplate(latarCerita, konflikCerita, pesanMoral, opt.count, extraStoryNote)
                     );
                     setStatusMsg(
-                      `Jumlah adegan diubah ke ${opt.count} adegan (±${opt.count * 10} kredit Flow ≤ 50, rasio 16:9, 100% Bahasa Indonesia).`
+                      `Jumlah adegan diubah ke ${opt.count} adegan (±${opt.count * 10} kredit Flow ≤ 50, rasio 9:16, Bahasa Indonesia, tanpa BG musik & subtitle).`
                     );
                   }}
                   className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
@@ -506,7 +507,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                             nextNote
                           )
                         );
-                        setStatusMsg(`Misi "${doa.judul}" siap (${sceneCount} adegan, 16:9, ≤50 kredit Flow)!`);
+                        setStatusMsg(`Misi "${doa.judul}" siap (${sceneCount} adegan, 9:16, ≤50 kredit Flow)!`);
                       }}
                       className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                         active
@@ -559,7 +560,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                             nextNote
                           )
                         );
-                        setStatusMsg(`Kisah teladan "${hero.nama}" siap (${sceneCount} adegan, 16:9, ≤50 kredit Flow)!`);
+                        setStatusMsg(`Kisah teladan "${hero.nama}" siap (${sceneCount} adegan, 9:16, ≤50 kredit Flow)!`);
                       }}
                       className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                         active
@@ -607,7 +608,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 setEditableStoryboardPrompt(
                   buildStoryboardPromptTemplate(l.text, k.text, p.text, sceneCount, '')
                 );
-                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap (${sceneCount} adegan, 16:9, ≤50 kredit Flow)!`);
+                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap (${sceneCount} adegan, 9:16, ≤50 kredit Flow)!`);
               }}
               className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-200 text-xs font-bold hover:bg-sky-500/25 cursor-pointer"
             >
@@ -799,9 +800,11 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             <span aria-hidden="true">·</span>
             <span>{sceneCount} Adegan · ±{estimatedTotalCredits} Kredit Flow (≤50)</span>
             <span aria-hidden="true">·</span>
-            <span>Rasio 16:9 (Layar Lebar)</span>
+            <span>Rasio 9:16 (Vertikal)</span>
             <span aria-hidden="true">·</span>
-            <span>100% Bahasa Indonesia</span>
+            <span>Dialog Bahasa Indonesia</span>
+            <span aria-hidden="true">·</span>
+            <span>Tanpa BG Musik &amp; Subtitle</span>
           </div>
           <button
             type="button"
@@ -1014,10 +1017,38 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                   </div>
                 </div>
 
+                {scene.promptGambar !== undefined && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-semibold text-slate-400">
+                        Prompt Gambar Panel Storyboard (9:16 Vertikal · Tanpa Teks/Subtitle)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyScenePrompt(idx + 100, scene.promptGambar || '')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-200 text-xs font-semibold hover:bg-sky-500/25 cursor-pointer shrink-0"
+                      >
+                        {copiedSceneIdx === idx + 100 ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedSceneIdx === idx + 100 ? 'Tersalin!' : 'Salin Prompt Gambar'}</span>
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={scene.promptGambar}
+                      onChange={(e) => updateScene(idx, 'promptGambar', e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-white/15 bg-[#070B14] text-emerald-200 font-mono text-xs leading-relaxed"
+                    />
+                  </div>
+                )}
+
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <label className="block text-xs font-semibold text-slate-400">
-                      Prompt Video Siap Pakai Google Flow (Bahasa Indonesia · 16:9 · Hemat ≤{Math.floor(50 / Math.max(1, draft.scenes.length))} Kredit)
+                      Prompt Video Siap Pakai Google Flow (Bahasa Indonesia · 9:16 · Tanpa BG Musik &amp; Subtitle · Hemat ≤{Math.floor(50 / Math.max(1, draft.scenes.length))} Kredit)
                     </label>
                     <button
                       type="button"

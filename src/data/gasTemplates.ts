@@ -291,8 +291,8 @@ function generateStoryboardWithGemini(data) {
     'Nama: ' + data.namaKarakter,
     'Referensi Karakter (terjemahkan ke Bahasa Indonesia jika berbahasa Inggris): ' + data.promptKonsistensi,
     'Tema cerita: ' + (data.latarCerita || 'Petualangan kebaikan di Banyuwangi'),
-    'ATURAN WAJIB: Seluruh hasil termasuk promptVideo WAJIB 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris). Cantumkan ukuran/rasio video 16:9 (layar lebar) dan Percakapan (Bahasa Indonesia): "..." di setiap promptVideo. Total kredit Google Flow tidak boleh melebihi 50 kredit (mode hemat Veo Fast 5 detik, maks ' + perClip + ' kredit/klip).',
-    'Kembalikan JSON: { judulCerita, latarCerita, ringkasanKonsistensi, scenes: [{ sceneNumber, stageLabel, judulAdegan, deskripsiVisual, dialog, gerakanKarakter, gerakanKamera, promptVideo }] }'
+    'ATURAN WAJIB: Seluruh hasil termasuk promptGambar dan promptVideo WAJIB 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris). Cantumkan ukuran/rasio 9:16 (vertikal / portrait), Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia: "...", TANPA musik latar (no background music), dan TANPA subtitle/teks di layar (no subtitles, no text overlay). Total kredit Google Flow tidak boleh melebihi 50 kredit (mode hemat Veo Fast 5 detik, maks ' + perClip + ' kredit/klip).',
+    'Kembalikan JSON: { judulCerita, latarCerita, ringkasanKonsistensi, scenes: [{ sceneNumber, stageLabel, judulAdegan, deskripsiVisual, dialog, gerakanKarakter, gerakanKamera, promptGambar, promptVideo }] }'
   ].filter(Boolean).join('\\n');
 
   const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';

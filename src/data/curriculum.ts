@@ -151,11 +151,11 @@ export const SPEAKER_PROMPT_LABS: Record<SpeakerId, PromptTemplateLab> = {
       { label: 'Gerakan Kamera', placeholder: 'Kamera mengikuti langkah tokoh', defaultVal: 'kamera mengikuti langkah tokoh ke depan dengan mulus' },
     ],
     templateAwal:
-      'Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar horizontal). [Character Anchor], sedang [Aksi Tunggal], berlatar [Latar & Cahaya]. Wajah dan kostum konsisten, suasana hangat menyambut Ramadhan, [Gerakan Kamera], mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita melangkah maju dengan ilmu dan semangat!"',
+      'Video animasi 3D ramah anak, ukuran/rasio video 9:16 (vertikal / portrait). [Character Anchor], sedang [Aksi Tunggal], berlatar [Latar & Cahaya]. Wajah dan kostum konsisten, suasana hangat menyambut Ramadhan, [Gerakan Kamera], mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita melangkah maju dengan ilmu dan semangat!". TANPA musik latar (no background music). TANPA subtitle atau teks di layar (no subtitles, no text overlay).',
     panduanModifikasi: [
       'Gunakan 1 aksi saja per klip 5 detik agar gerakan karakter di Google Flow tetap stabil dan hemat kredit (total ≤50 kredit).',
-      'Pilih mode Frames to Video saat mengunggah gambar karakter hasil desainmu, dan pastikan ukuran layar diatur ke 16:9 (horizontal).',
-      'Tulis seluruh isi prompt dan kalimat dialog di dalam tanda kutip menggunakan Bahasa Indonesia agar suara video keluar dalam Bahasa Indonesia.',
+      'Pilih mode Frames to Video saat mengunggah gambar karakter atau panel storyboard 9:16, dan atur ukuran layar ke 9:16 (vertikal).',
+      'Pastikan prompt menyertakan dialog Bahasa Indonesia serta larangan musik latar dan subtitle agar audio fokus ke suara tokoh.',
     ],
   },
   charisma_w: {
@@ -620,9 +620,9 @@ export const SPEAKER_MODULES: SpeakerModule[] = [
       },
     ],
     contohPrompt: {
-      judul: 'Contoh Prompt Siap Pakai Google Flow (Adegan Aksi · 16:9 · Bahasa Indonesia)',
-      prompt: 'Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar horizontal). Anak Indonesia pahlawan muda yang terinspirasi Muhammad Al-Fatih memakai rompi batik hijau zamrud dan peci rapi, memegang kompas kuningan bercahaya di pelabuhan Banyuwangi saat senja Ramadhan keemasan. Wajah dan kostum konsisten, kamera mengikuti langkah tokoh ke depan dengan mulus, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita nyalakan lentera harapan bersama!"',
-      catatan: 'Salin prompt dari Lab sebelah kanan lalu buka Google Flow (pilih ukuran 16:9) langsung di perangkatmu.',
+      judul: 'Contoh Prompt Siap Pakai Google Flow (Adegan Aksi · 9:16 · Bahasa Indonesia)',
+      prompt: 'Video animasi 3D ramah anak, ukuran/rasio video 9:16 (vertikal / portrait). Anak Indonesia pahlawan muda yang terinspirasi Muhammad Al-Fatih memakai rompi batik hijau zamrud dan peci rapi, memegang kompas kuningan bercahaya di pelabuhan Banyuwangi saat senja Ramadhan keemasan. Wajah dan kostum konsisten, kamera mengikuti langkah tokoh ke depan dengan mulus, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita nyalakan lentera harapan bersama!". TANPA musik latar (no background music). TANPA subtitle atau teks di layar (no subtitles, no text overlay).',
+      catatan: 'Salin prompt dari Lab sebelah kanan lalu buka Google Flow (pilih ukuran 9:16 vertikal) langsung di perangkatmu.',
     },
     aktivitas: {
       judul: 'Aktivitas Mandiri: Racik Prompt Gerak & Kamera',
@@ -745,13 +745,13 @@ export const GOOGLE_FLOW_GUIDE_MODULES = [
     judul: 'Text to Video',
     ringkas: 'Mengubah deskripsi teks menjadi klip bergerak 5–8 detik.',
     kapanDipakai: 'Cocok untuk adegan pembuka pemandangan Banyuwangi, transisi alam, atau adegan luas sebelum tokoh masuk.',
-    tips: 'Tulis subjek + latar + pencahayaan + gerakan kamera + rasio 16:9 dalam Bahasa Indonesia yang jelas dan singkat.',
+    tips: 'Tulis subjek + latar + pencahayaan + gerakan kamera + rasio 9:16 vertikal dalam Bahasa Indonesia, tanpa musik latar dan tanpa subtitle.',
   },
   {
     judul: 'Frames to Video',
     ringkas: 'Menjadikan gambar karakter/storyboard sebagai frame awal (dan/atau akhir) video.',
     kapanDipakai: 'WAJIB dipilih saat menganimasikan tokoh Superhero hasil desainmu agar wajah dan kostum tetap konsisten.',
-    tips: 'Unggah kartu karakter atau ilustrasi adegan, pilih rasio 16:9, lalu jelaskan gerakannya dan dialog Bahasa Indonesia.',
+    tips: 'Unggah panel storyboard 9:16 atau kartu karakter, pilih rasio 9:16, lalu cantumkan dialog Bahasa Indonesia tanpa musik latar dan subtitle.',
   },
   {
     judul: 'Gerakan Kamera',
@@ -768,7 +768,7 @@ export const GOOGLE_FLOW_GUIDE_MODULES = [
   {
     judul: 'Konsistensi Visual',
     ringkas: 'Menjaga penampilan tokoh & gaya animasi 3D seragam dari awal sampai akhir.',
-    kapanDipakai: 'Di setiap prompt video, kunci gaya animasi 3D ramah anak, rasio 16:9, pencahayaan, dan warna kostum yang sama.',
+    kapanDipakai: 'Di setiap prompt video, kunci gaya animasi 3D ramah anak, rasio 9:16 vertikal, pencahayaan, dan warna kostum yang sama.',
     tips: 'Hindari mengganti jenis pencahayaan drastis (misal tiba-tiba malam gelap) jika cerita terjadi di pagi hari.',
   },
 ];
