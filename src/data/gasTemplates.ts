@@ -281,13 +281,17 @@ function generateStoryboardWithGemini(data) {
     throw new Error('GEMINI_API_KEY belum diatur pada Script Properties.');
   }
 
+  var sceneCount = Number(data.sceneCount) || 4;
+  if (sceneCount < 2 || sceneCount > 5) sceneCount = 4;
+  var perClip = Math.floor(50 / sceneCount);
+
   const promptText = [
-    'Buat storyboard animasi 5 adegan ramah anak berlatar Banyuwangi untuk karakter:',
+    'Buat storyboard animasi ' + sceneCount + ' adegan ramah anak berlatar Banyuwangi untuk karakter:',
     data.customPrompt ? ('Prompt hasil modifikasi siswa: ' + data.customPrompt) : '',
     'Nama: ' + data.namaKarakter,
-    'Prompt Konsistensi Karakter: ' + data.promptKonsistensi,
+    'Referensi Karakter (terjemahkan ke Bahasa Indonesia jika berbahasa Inggris): ' + data.promptKonsistensi,
     'Tema cerita: ' + (data.latarCerita || 'Petualangan kebaikan di Banyuwangi'),
-    'Wajib 5 adegan berurutan: Introduction, The Problem, The Challenge, The Action, The Resolution.',
+    'ATURAN WAJIB: Seluruh hasil termasuk promptVideo WAJIB 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris). Cantumkan ukuran/rasio video 16:9 (layar lebar) dan Percakapan (Bahasa Indonesia): "..." di setiap promptVideo. Total kredit Google Flow tidak boleh melebihi 50 kredit (mode hemat Veo Fast 5 detik, maks ' + perClip + ' kredit/klip).',
     'Kembalikan JSON: { judulCerita, latarCerita, ringkasanKonsistensi, scenes: [{ sceneNumber, stageLabel, judulAdegan, deskripsiVisual, dialog, gerakanKarakter, gerakanKamera, promptVideo }] }'
   ].filter(Boolean).join('\\n');
 

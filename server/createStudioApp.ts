@@ -1193,11 +1193,13 @@ export function createStudioApp() {
 
     const prompt = [
       `Buat storyboard film animasi pendek TEPAT ${sceneCount} adegan untuk siswa kelas 5-9 (Holiday Learning Class Batch 2).`,
-      `BATAS ANGGARAN GOOGLE FLOW: TOTAL TIDAK BOLEH LEBIH DARI 50 KREDIT FLOW (estimasi maksimal ${perClipBudget} kredit/klip, mode hemat/Fast, 1 klip pendek ±5 detik per adegan, 1 aksi jelas tanpa perpindahan lokasi rumit).`,
+      `BATAS ANGGARAN GOOGLE FLOW: TOTAL TIDAK BOLEH LEBIH DARI 50 KREDIT FLOW (estimasi maksimal ${perClipBudget} kredit/klip, mode hemat Veo Fast ±5 detik per adegan, 1 aksi jelas tanpa perpindahan lokasi rumit).`,
+      `UKURAN / RASIO VIDEO WAJIB: 16:9 (layar lebar / horizontal / landscape) untuk semua adegan.`,
+      `ATURAN BAHASA WAJIB: SELURUH HASIL — termasuk judulCerita, ringkasanKonsistensi, judulAdegan, deskripsiVisual, dialog, gerakanKarakter, gerakanKamera, DAN promptVideo — WAJIB DITULIS 100% DALAM BAHASA INDONESIA. JANGAN menulis deskripsi atau kalimat Bahasa Inggris di dalam promptVideo! Jika referensi Character Anchor di bawah masih berbahasa Inggris, TERJEMAHKAN dan adaptasikan deskripsi fisik tokohnya ke Bahasa Indonesia yang konsisten.`,
       customPrompt ? `INSTRUKSI PROMPT HASIL MODIFIKASI SISWA:\n"${customPrompt}"` : '',
       `Karakter Utama: ${namaKarakter}`,
       `Properti Andalan: ${propertiAndalan}`,
-      `Character Anchor (WAJIB dijaga konsisten di semua promptVideo): ${promptKonsistensi}`,
+      `Referensi Visual Karakter (terjemahkan ke Bahasa Indonesia agar konsisten di semua adegan): ${promptKonsistensi}`,
       `Tema & Latar Cerita: ${latarCerita}`,
       ``,
       `Wajib TEPAT ${sceneCount} adegan berurutan dengan stageLabel persis:`,
@@ -1208,8 +1210,8 @@ export function createStudioApp() {
       `- deskripsiVisual (Bahasa Indonesia detail suasana & penampilan tokoh konsisten)`,
       `- dialog (1 kalimat percakapan natural & ramah anak dalam BAHASA INDONESIA, maksimal 12 kata agar pas untuk klip 5 detik)`,
       `- gerakanKarakter (1 aksi fisik tunggal & jelas dalam Bahasa Indonesia)`,
-      `- gerakanKamera (misal: "Wide Establishing Shot - Slow Pan Right", "Medium Shot - Dolly In", "Tracking Shot")`,
-      `- promptVideo (WAJIB siap tempel ke Google Flow dalam format rapi: sertakan deskripsi karakter "${promptKonsistensi}", 1 aksi tunggal, latar Banyuwangi yang sesuai, pencahayaan 3D Pixar-style hangat menyambut Ramadhan, gerakan kamera, catatan hemat kredit "Veo Fast 5s single shot, hemat ≤${perClipBudget} kredit Flow", DAN WAJIB MENAMPILKAN PERCAKAPAN DALAM BAHASA INDONESIA persis seperti: Percakapan (Bahasa Indonesia): "<isi dialog>").`,
+      `- gerakanKamera (Bahasa Indonesia, contoh: "Pengambilan luas pelan ke kanan", "Kamera mendekat perlahan ke wajah", "Kamera mengikuti langkah tokoh")`,
+      `- promptVideo (WAJIB 100% BAHASA INDONESIA dan siap tempel ke Google Flow. Sertakan: gaya animasi 3D ramah anak, deskripsi fisik tokoh konsisten dalam Bahasa Indonesia, 1 aksi tunggal, latar Banyuwangi yang sesuai, pencahayaan hangat menyambut Ramadhan, gerakan kamera dalam Bahasa Indonesia, rasio video "16:9 (layar lebar)", mode hemat "Veo Fast 5 detik, 1 pengambilan gambar, hemat ≤${perClipBudget} kredit Flow", DAN WAJIB MENAMPILKAN PERCAKAPAN persis seperti: Percakapan (Bahasa Indonesia): "<isi dialog>").`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -1219,7 +1221,7 @@ export function createStudioApp() {
         contents: prompt,
         config: {
           systemInstruction:
-            'Kamu adalah sutradara animasi keluarga untuk siswa SD-SMP Banyuwangi. Pastikan jumlah adegan tepat sesuai permintaan agar total biaya Google Flow tidak melebihi 50 kredit (mode hemat Veo Fast ±5 detik per adegan). WAJIB tuliskan percakapan/dialog karakter dalam Bahasa Indonesia yang santun, singkat, dan natural di dalam field dialog maupun di dalam field promptVideo.',
+            'Kamu adalah sutradara animasi keluarga untuk siswa SD-SMP Banyuwangi. SELURUH output JSON — terutama field promptVideo, dialog, deskripsiVisual, gerakanKarakter, dan gerakanKamera — WAJIB ditulis 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris, kecuali nama teknis singkat "Veo Fast" dan "16:9"). Pastikan ukuran/rasio video 16:9 (layar lebar / horizontal) selalu tercantum di setiap promptVideo, dan jumlah adegan tepat sesuai permintaan agar total kredit Google Flow tidak melebihi 50 kredit (±5 detik per adegan).',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -1248,27 +1250,54 @@ export function createStudioApp() {
       });
 
       const parsed = JSON.parse((response.text ?? '{}').trim()) as Partial<StoryboardRecord>;
+      const looksEnglishPrompt = (txt: string) =>
+        /\b(3D Pixar-style|wearing|consistent face|tracking shot|establishing shot|dolly in|slow pan|gentle orbit|golden twilight|smiling warmly|scene \d+|in Banyuwangi|with glowing)\b/i.test(
+          txt
+        );
+
       const normalizedScenes = stageOrder.map((stage, idx) => {
         const found = Array.isArray(parsed.scenes) ? parsed.scenes[idx] : undefined;
         const dialogId = (found?.dialog || 'Ayo kita selesaikan tantangan ini bersama dengan semangat!').trim();
+        const visualId = (found?.deskripsiVisual || `${namaKarakter} berada di ${latarCerita} dengan suasana hangat menyambut Ramadhan.`).trim();
+        const gerakId = (found?.gerakanKarakter || 'Melangkah mantap sambil tersenyum ramah.').trim();
+        const kameraId = (found?.gerakanKamera || 'Kamera mengikuti tokoh secara perlahan').trim();
+
         const rawPromptVideo = (found?.promptVideo || '').trim();
-        const ensuresIndonesianDialogue =
-          rawPromptVideo && /bahasa indonesia|percakapan/i.test(rawPromptVideo)
-            ? rawPromptVideo
-            : `${
-                rawPromptVideo ||
-                `${promptKonsistensi}, scene ${idx + 1} (${stage}) in Banyuwangi, 3D Pixar-style warm Ramadhan lighting, single clear action, smooth tracking shot, Veo Fast 5s`
-              }. Percakapan (Bahasa Indonesia): "${dialogId}"`;
+        const useCleanIndonesianFallback = !rawPromptVideo || looksEnglishPrompt(rawPromptVideo);
+        let finalPromptVideo = useCleanIndonesianFallback
+          ? `Video animasi 3D gaya kartun ramah anak, ukuran/rasio video 16:9 (layar lebar horizontal). Adegan ${idx + 1}: ${visualId} Tokoh ${namaKarakter} membawa ${propertiAndalan || 'lentera Ramadhan bercahaya'}. Gerakan tokoh: ${gerakId} Gerakan kamera: ${kameraId}. Pencahayaan hangat menyambut Ramadhan, mode hemat Veo Fast 5 detik (1 pengambilan gambar, hemat ≤${perClipBudget} kredit Flow).`
+          : rawPromptVideo;
+
+        const addons: string[] = [];
+        if (!/16\s*:\s*9/.test(finalPromptVideo)) {
+          addons.push('Ukuran/rasio video: 16:9 (layar lebar horizontal).');
+        }
+        if (!/kredit|veo fast/i.test(finalPromptVideo)) {
+          addons.push(`Mode hemat: Veo Fast 5 detik, hemat ≤${perClipBudget} kredit Flow.`);
+        }
+        const shortDialogKey = dialogId.slice(0, Math.min(dialogId.length, 18)).toLowerCase();
+        const hasDialogText = shortDialogKey.length > 0 && finalPromptVideo.toLowerCase().includes(shortDialogKey);
+        const hasSpokenIdRule = /diucapkan dalam bahasa indonesia|berbicara bahasa indonesia|bukan bahasa inggris/i.test(
+          finalPromptVideo
+        );
+        if (!hasSpokenIdRule || !hasDialogText) {
+          addons.push(
+            `Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris, tanpa suara narator asing): "${dialogId}"`
+          );
+        }
+        if (addons.length > 0) {
+          finalPromptVideo = `${finalPromptVideo.replace(/\.+$/, '')}. ${addons.join(' ')}`;
+        }
 
         return {
           sceneNumber: idx + 1,
           stageLabel: stage,
           judulAdegan: found?.judulAdegan || `Adegan ${idx + 1}: ${stage}`,
-          deskripsiVisual: found?.deskripsiVisual || `${namaKarakter} berada di ${latarCerita}.`,
+          deskripsiVisual: visualId,
           dialog: dialogId,
-          gerakanKarakter: found?.gerakanKarakter || 'Melangkah mantap sambil tersenyum ramah.',
-          gerakanKamera: found?.gerakanKamera || 'Medium Tracking Shot',
-          promptVideo: ensuresIndonesianDialogue,
+          gerakanKarakter: gerakId,
+          gerakanKamera: kameraId,
+          promptVideo: finalPromptVideo,
         };
       });
 
@@ -1318,7 +1347,7 @@ export function createStudioApp() {
         dialog: sanitizeText(s.dialog, 400),
         gerakanKarakter: sanitizeText(s.gerakanKarakter, 300),
         gerakanKamera: sanitizeText(s.gerakanKamera, 180),
-        promptVideo: sanitizeText(s.promptVideo, 800),
+        promptVideo: sanitizeText(s.promptVideo, 1200),
       })),
       waktuSimpan: new Date().toISOString(),
     };

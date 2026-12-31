@@ -31,24 +31,24 @@ const EXPORT_CHECKLIST_LABELS = [
 
 const CAMERA_OPTIONS: { value: string; label: string }[] = [
   {
-    value: 'Wide Establishing Shot, Slow Pan Right',
-    label: 'Kamera Jauh Pelan ke Kanan (Wide Establishing Shot)',
+    value: 'Pengambilan gambar luas, kamera bergeser pelan ke kanan',
+    label: 'Kamera Jauh Pelan ke Kanan',
   },
   {
-    value: 'Smooth Dolly In focusing on expression',
-    label: 'Kamera Mendekat ke Wajah (Smooth Dolly In)',
+    value: 'Kamera mendekat perlahan menyorot ekspresi wajah tokoh',
+    label: 'Kamera Mendekat ke Wajah',
   },
   {
-    value: 'Dynamic Tracking Shot following the hero',
-    label: 'Kamera Mengikuti Gerak Tokoh (Dynamic Tracking Shot)',
+    value: 'Kamera mengikuti langkah tokoh dengan mulus',
+    label: 'Kamera Mengikuti Gerak Tokoh',
   },
   {
-    value: 'Gentle Orbit around character',
-    label: 'Kamera Memutar Mengelilingi Tokoh (Gentle Orbit)',
+    value: 'Kamera berputar lembut mengelilingi tokoh',
+    label: 'Kamera Memutar Mengelilingi Tokoh',
   },
   {
-    value: 'Static Medium Shot, warm sunrise glow',
-    label: 'Kamera Diam Setengah Badan (Static Medium Shot)',
+    value: 'Kamera diam setengah badan dengan cahaya hangat mentari pagi',
+    label: 'Kamera Diam Setengah Badan',
   },
 ];
 
@@ -70,7 +70,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
 
   const [flowMode, setFlowMode] = useState<'Text to Video' | 'Frames to Video'>('Frames to Video');
   const [flowCamera, setFlowCamera] = useState(CAMERA_OPTIONS[2].value);
-  const [flowAction, setFlowAction] = useState(ISLAMIC_HERO_PRESETS[0].flowActionEn);
+  const [flowAction, setFlowAction] = useState('berjalan penuh semangat sambil tersenyum ramah');
   const [selectedFlowDoaId, setSelectedFlowDoaId] = useState<string>('');
   const [selectedFlowHeroId, setSelectedFlowHeroId] = useState<string>(ISLAMIC_HERO_PRESETS[0].id);
   const [flowPresetTab, setFlowPresetTab] = useState<'doa' | 'tokoh'>('tokoh');
@@ -78,7 +78,9 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
   const [copiedDoaSubtitle, setCopiedDoaSubtitle] = useState(false);
   const [flowTemplateText, setFlowTemplateText] = useState(
     prefilledPrompt ||
-      `${character?.promptKonsistensi || `3D Pixar-style Indonesian kid hero inspired by ${ISLAMIC_HERO_PRESETS[0].nama} wearing ${ISLAMIC_HERO_PRESETS[0].warna} modest outfit with ${ISLAMIC_HERO_PRESETS[0].properti}`}, ${ISLAMIC_HERO_PRESETS[0].flowActionEn}, ${ISLAMIC_HERO_PRESETS[0].flowLatarEn}, consistent character outfit and face, ${flowCamera}.`
+      `[Unggah Kartu Karakter sebagai Frame Awal] Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${
+        character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`
+      } memakai busana sopan warna ${ISLAMIC_HERO_PRESETS[0].warna} dengan ${ISLAMIC_HERO_PRESETS[0].properti}, berjalan penuh semangat sambil tersenyum ramah di ${ISLAMIC_HERO_PRESETS[0].latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita mulai kebaikan hari ini bersama!"`
   );
 
   const selectedEditDoa = RAMADHAN_DOA_PRESETS.find((d) => d.id === selectedEditDoaId) || RAMADHAN_DOA_PRESETS[0];
@@ -128,10 +130,10 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
   }, [progress, storyboard, character]);
 
   const rebuildFlowTemplate = (nextMode = flowMode, nextCam = flowCamera, nextAction = flowAction) => {
-    const anchor = character?.promptKonsistensi || '3D Pixar-style Indonesian kid hero in vibrant outfit';
-    const prefix = nextMode === 'Frames to Video' ? '[Upload Kartu Karakter sebagai Frame Awal] ' : '';
+    const nama = character?.namaKarakter || 'Pahlawan Muda Ramadhan';
+    const prefix = nextMode === 'Frames to Video' ? '[Unggah Kartu Karakter sebagai Frame Awal] ' : '';
     setFlowTemplateText(
-      `${prefix}${anchor}, ${nextAction}, scenic Banyuwangi coastline with warm golden Ramadhan lantern twilight glow, consistent face and costume, ${nextCam}.`
+      `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${nama} ${nextAction} di latar Banyuwangi dengan cahaya hangat lentera Ramadhan. Wajah dan kostum konsisten, ${nextCam}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Ayo kita terus semangat menebar kebaikan!"`
     );
   };
 
@@ -256,8 +258,9 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                   <span>Panduan Produksi Video Google Flow (Materi Eko Widodo)</span>
                 </h3>
                 <p className="text-sm text-slate-300 mt-1.5 max-w-3xl leading-relaxed">
-                  Modifikasi prompt video di bawah, salin prompt setiap adegan, lalu buka Google Flow
-                  langsung di perangkatmu. Aplikasi ini tidak mengklaim integrasi API otomatis Google Flow.
+                  Modifikasi prompt video di bawah (pastikan pengaturan Google Flow memakai ukuran{' '}
+                  <strong className="text-white">16:9 layar lebar</strong> dan dialog{' '}
+                  <strong className="text-white">Bahasa Indonesia</strong>), lalu salin ke Google Flow.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -286,7 +289,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
             <div className="p-5 sm:p-6 rounded-2xl bg-[#070B14]/80 border border-white/10 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-base font-bold text-white">
-                  Latihan Modifikasi Template Prompt Google Flow
+                  Latihan Modifikasi Template Prompt Google Flow (Bahasa Indonesia · 16:9)
                 </h4>
                 <button
                   type="button"
@@ -336,11 +339,12 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                           onClick={() => {
                             setSelectedFlowDoaId(doa.id);
                             setSelectedFlowHeroId('');
-                            setFlowAction(doa.flowActionEn);
-                            const anchor = character?.promptKonsistensi || '3D Pixar-style Indonesian kid hero in vibrant outfit';
-                            const prefix = flowMode === 'Frames to Video' ? '[Upload Kartu Karakter sebagai Frame Awal] ' : '';
+                            const aksiId = `membaca ${doa.judul} dengan khusyuk dan tersenyum ramah`;
+                            setFlowAction(aksiId);
+                            const nama = character?.namaKarakter || 'Pahlawan Muda Ramadhan';
+                            const prefix = flowMode === 'Frames to Video' ? '[Unggah Kartu Karakter sebagai Frame Awal] ' : '';
                             setFlowTemplateText(
-                              `${prefix}${anchor}, ${doa.flowActionEn}, ${doa.flowLatarEn}, consistent face and costume, ${flowCamera}.`
+                              `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${nama} ${aksiId} di ${doa.latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "${doa.arti}"`
                             );
                           }}
                           className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
@@ -365,13 +369,12 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
                           onClick={() => {
                             setSelectedFlowHeroId(hero.id);
                             setSelectedFlowDoaId('');
-                            setFlowAction(hero.flowActionEn);
-                            const anchor =
-                              character?.promptKonsistensi ||
-                              `3D Pixar-style Indonesian kid hero inspired by ${hero.nama} wearing ${hero.warna} modest outfit with ${hero.properti}`;
-                            const prefix = flowMode === 'Frames to Video' ? '[Upload Kartu Karakter sebagai Frame Awal] ' : '';
+                            const aksiId = `meneladani sifat ${hero.julukan.toLowerCase()} sambil membawa ${hero.properti}`;
+                            setFlowAction(aksiId);
+                            const nama = character?.namaKarakter || `Pahlawan Muda ala ${hero.nama}`;
+                            const prefix = flowMode === 'Frames to Video' ? '[Unggah Kartu Karakter sebagai Frame Awal] ' : '';
                             setFlowTemplateText(
-                              `${prefix}${anchor}, ${hero.flowActionEn}, ${hero.flowLatarEn}, consistent face and costume, ${flowCamera}.`
+                              `${prefix}Video animasi 3D ramah anak, ukuran/rasio video 16:9 (layar lebar). Tokoh ${nama} memakai busana sopan warna ${hero.warna} dan ${aksiId} di ${hero.latarCerita}. Wajah dan kostum konsisten, ${flowCamera}, mode hemat Veo Fast 5 detik. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "Mari kita selesaikan bersama dengan jujur dan berani!"`
                             );
                           }}
                           className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
@@ -478,7 +481,7 @@ export const ProductionStudioSection: React.FC<ProductionStudioSectionProps> = (
 
             {!storyboard ? (
               <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-400/25 text-sm text-amber-200 leading-relaxed">
-                Kamu belum menyimpan Storyboard 5 adegan. Kamu tetap bisa memakai Latihan
+                Kamu belum menyimpan Storyboard. Kamu tetap bisa memakai Latihan
                 Modifikasi Template Prompt di atas atau membuka menu Storyboard terlebih dahulu.
               </div>
             ) : (

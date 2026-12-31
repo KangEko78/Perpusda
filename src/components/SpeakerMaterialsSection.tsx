@@ -331,10 +331,12 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
         `${base} Buat tokoh dalam pose ${doa.poseKarakterPrompt}, cocok dijadikan kartu animasi edukasi ${doa.judul}.`
       );
     } else if (selectedId === 'eko_widodo') {
-      nextVars['Aksi Tunggal'] = doa.flowActionEn;
-      nextVars['Latar & Cahaya'] = doa.flowLatarEn;
+      nextVars['Aksi Tunggal'] = `membaca ${doa.judul} dengan khusyuk dan tersenyum ramah`;
+      nextVars['Latar & Cahaya'] = doa.latarCerita;
       setVarValues(nextVars);
-      setCustomLabPrompt(buildAssembledPrompt('eko_widodo', nextVars));
+      setCustomLabPrompt(
+        `${buildAssembledPrompt('eko_widodo', nextVars)} Arti doa (Bahasa Indonesia): "${doa.arti}"`
+      );
     } else {
       nextVars['Judul Film'] = `Misi ${doa.judul}`;
       nextVars['Gaya Musik & Suara'] = 'nasyid akustik lembut volume 20% di bawah suara narator';
@@ -366,9 +368,9 @@ export const SpeakerMaterialsSection: React.FC<SpeakerMaterialsSectionProps> = (
       const base = buildAssembledPrompt('ahmad_andy', nextVars);
       setCustomLabPrompt(`${base} Tokoh ${hero.posePromptId}, membawa pesan moral: ${hero.pesanMoral}`);
     } else if (selectedId === 'eko_widodo') {
-      nextVars['Character Anchor'] = `3D Pixar-style Indonesian kid hero inspired by ${hero.nama} wearing ${hero.warna} modest outfit with ${hero.properti}`;
-      nextVars['Aksi Tunggal'] = hero.flowActionEn;
-      nextVars['Latar & Cahaya'] = hero.flowLatarEn;
+      nextVars['Character Anchor'] = `Anak Indonesia bergaya animasi 3D ramah anak yang terinspirasi ${hero.nama}, memakai busana sopan berwarna ${hero.warna} dengan ${hero.properti}`;
+      nextVars['Aksi Tunggal'] = `meneladani sifat ${hero.julukan.toLowerCase()} sambil tersenyum mantap`;
+      nextVars['Latar & Cahaya'] = hero.latarCerita;
       setVarValues(nextVars);
       setCustomLabPrompt(buildAssembledPrompt('eko_widodo', nextVars));
     } else {

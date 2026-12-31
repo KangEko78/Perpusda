@@ -73,11 +73,11 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
     extraNote = ''
   ) => {
     const nama = character?.namaKarakter || `Pahlawan Muda ala ${ISLAMIC_HERO_PRESETS[0].nama}`;
-    const anchor = character?.promptKonsistensi || '[Character Anchor Prompt]';
+    const anchor = character?.promptKonsistensi || `Anak Indonesia ramah memakai busana sopan dengan properti ${character?.propertiAndalan || 'lentera Ramadhan bercahaya'}`;
     const perClip = Math.floor(50 / nextCount);
-    return `Buatkan storyboard animasi ${nextCount} adegan berurutan (${STAGE_STRUCTURES[nextCount]}) untuk tokoh "${nama}" (${anchor}). Latar cerita: ${nextLatar}. Konflik utama: ${nextKonflik}. Pesan positif: ${nextPesan}.${
+    return `Buatkan storyboard animasi ${nextCount} adegan berurutan (${STAGE_STRUCTURES[nextCount]}) untuk tokoh "${nama}" (referensi karakter: ${anchor}). Latar cerita: ${nextLatar}. Konflik utama: ${nextKonflik}. Pesan positif: ${nextPesan}.${
       extraNote ? ` ${extraNote}` : ''
-    } ATURAN WAJIB: (1) Semua percakapan/dialog antar tokoh WAJIB ditampilkan dalam Bahasa Indonesia yang santun, singkat (maks 12 kata), dan natural di setiap adegan serta tertulis langsung di promptVideo Google Flow. (2) Total biaya Google Flow TIDAK BOLEH LEBIH DARI 50 KREDIT (maks ${perClip} kredit/klip, mode hemat Veo Fast ±5 detik, 1 aksi tunggal per adegan). Sertakan nuansa hangat menyambut Ramadhan, deskripsi visual konsisten, gerakan karakter, gerakan kamera, dan prompt video siap pakai untuk setiap adegan.`;
+    } ATURAN WAJIB: (1) SELURUH isi hasil termasuk promptVideo WAJIB ditulis 100% dalam Bahasa Indonesia (jangan gunakan kalimat Bahasa Inggris; jika referensi karakter berbahasa Inggris, terjemahkan ke Bahasa Indonesia). (2) Semua percakapan/dialog antar tokoh WAJIB dalam Bahasa Indonesia yang santun, singkat (maks 12 kata), dan tertulis langsung di setiap promptVideo dengan perintah suara: Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "...". (3) Ukuran/rasio video WAJIB 16:9 (layar lebar / horizontal) untuk semua adegan. (4) Total biaya Google Flow TIDAK BOLEH LEBIH DARI 50 KREDIT (maks ${perClip} kredit/klip, mode hemat Veo Fast ±5 detik, 1 aksi tunggal per adegan). Sertakan nuansa hangat menyambut Ramadhan, deskripsi visual konsisten, gerakan karakter, gerakan kamera, dan prompt video siap tempel.`;
   };
 
   const [editableStoryboardPrompt, setEditableStoryboardPrompt] = useState<string>(
@@ -132,8 +132,8 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
     const fallbackAnchor =
       character?.promptKonsistensi ||
       (selectedHero
-        ? `3D Pixar-style Indonesian kid hero inspired by ${selectedHero.nama}, wearing modest ${selectedHero.warna} outfit with ${selectedHero.properti}`
-        : '3D Pixar-style Indonesian kid hero wearing modest colorful outfit with glowing Ramadhan lantern');
+        ? `Anak Indonesia bergaya animasi 3D ramah anak yang terinspirasi dari ${selectedHero.nama}, memakai busana sopan berwarna ${selectedHero.warna} dengan ${selectedHero.properti}`
+        : 'Anak Indonesia bergaya animasi 3D ramah anak memakai busana sopan warna cerah dengan lentera Ramadhan bercahaya');
 
     setGenerating(true);
     try {
@@ -157,7 +157,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
       } else {
         setDraft(json.storyboard);
         setStatusMsg(
-          `Storyboard ${sceneCount} adegan dengan percakapan Bahasa Indonesia siap! (Estimasi ±${estimatedTotalCredits} kredit Flow ≤ 50).`
+          `Storyboard ${sceneCount} adegan (100% Bahasa Indonesia · rasio 16:9) siap! Estimasi ±${estimatedTotalCredits} kredit Flow ≤ 50.`
         );
       }
     } catch {
@@ -179,7 +179,20 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
 
   const updateScene = (index: number, field: keyof StoryboardScene, value: string) => {
     if (!draft) return;
-    const nextScenes = draft.scenes.map((s, idx) => (idx === index ? { ...s, [field]: value } : s));
+    const nextScenes = draft.scenes.map((s, idx) => {
+      if (idx !== index) return s;
+      const updated = { ...s, [field]: value };
+      if (field === 'dialog') {
+        const cleanDialog = value.trim();
+        const quotedPattern = /((?:Audio percakapan|Percakapan)[^:]*:\s*)"[^"]*"/i;
+        if (quotedPattern.test(updated.promptVideo)) {
+          updated.promptVideo = updated.promptVideo.replace(quotedPattern, `$1"${cleanDialog}"`);
+        } else if (cleanDialog) {
+          updated.promptVideo = `${updated.promptVideo.replace(/\.+$/, '')}. Audio percakapan WAJIB diucapkan dalam Bahasa Indonesia (jangan gunakan Bahasa Inggris): "${cleanDialog}"`;
+        }
+      }
+      return updated;
+    });
     setDraft({ ...draft, scenes: nextScenes });
   };
 
@@ -238,7 +251,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
     doc.text(
       `Peserta: ${participant?.nama || 'Siswa'} (${participant?.participantId || '-'}) | Karakter: ${
         character?.namaKarakter || '-'
-      }`,
+      } | Rasio Video: 16:9 (Layar Lebar)`,
       margin,
       y
     );
@@ -286,12 +299,12 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
               Pos 05 · Lembah Cerita · Storyboard Hemat (Maks 50 Kredit Flow)
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-              Rancang {sceneCount} Adegan dengan Percakapan Bahasa Indonesia
+              Rancang {sceneCount} Adegan · Bahasa Indonesia · Rasio 16:9
             </h2>
             <p className="text-sm sm:text-base text-slate-200 mt-1.5 max-w-3xl leading-relaxed">
               Pilih jumlah adegan agar total tidak melewati <strong>50 kredit Google Flow</strong>.
-              Setiap prompt otomatis menyertakan percakapan <strong>Bahasa Indonesia</strong> yang
-              ramah anak dan siap ditempel ke Flow!
+              Seluruh prompt video ditulis dalam <strong>Bahasa Indonesia</strong> lengkap dengan
+              percakapan tokoh dan ukuran video <strong>16:9 (layar lebar)</strong>.
             </p>
           </div>
           {draft && (
@@ -326,7 +339,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 Pengatur Adegan &amp; Anggaran Kredit Google Flow (Maks 50 Kredit)
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
-                Gunakan mode hemat <strong>Veo Fast (±5 detik, ±10 kredit/klip)</strong> agar tidak melebihi batas 50 kredit.
+                Gunakan mode hemat <strong>Veo Fast (±5 detik, ±10 kredit/klip)</strong> dengan ukuran video <strong>16:9 (layar lebar)</strong> agar tidak melebihi batas 50 kredit.
               </p>
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-bold text-emerald-200 tabular-nums">
@@ -715,7 +728,9 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             <span aria-hidden="true">·</span>
             <span>{sceneCount} Adegan · ±{estimatedTotalCredits} Kredit Flow (≤50)</span>
             <span aria-hidden="true">·</span>
-            <span>Dialog Bahasa Indonesia</span>
+            <span>Rasio 16:9 (Layar Lebar)</span>
+            <span aria-hidden="true">·</span>
+            <span>100% Bahasa Indonesia</span>
           </div>
           <button
             type="button"
@@ -931,7 +946,7 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <label className="block text-xs font-semibold text-slate-400">
-                      Prompt Video Siap Pakai Google Flow (Dengan Percakapan Bahasa Indonesia · Hemat ≤{Math.floor(50 / Math.max(1, draft.scenes.length))} Kredit)
+                      Prompt Video Siap Pakai Google Flow (Bahasa Indonesia · 16:9 · Hemat ≤{Math.floor(50 / Math.max(1, draft.scenes.length))} Kredit)
                     </label>
                     <button
                       type="button"
