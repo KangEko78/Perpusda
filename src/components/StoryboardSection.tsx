@@ -89,6 +89,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
   const [storyPresetTab, setStoryPresetTab] = useState<'doa' | 'tokoh'>('tokoh');
   const [selectedDoaId, setSelectedDoaId] = useState<string>('');
   const [selectedHeroId, setSelectedHeroId] = useState<string>(ISLAMIC_HERO_PRESETS[0].id);
+  const [extraStoryNote, setExtraStoryNote] = useState<string>(
+    `Tokoh meneladani ${ISLAMIC_HERO_PRESETS[0].nama} (${ISLAMIC_HERO_PRESETS[0].julukan}).`
+  );
+  const [isPromptManuallyEdited, setIsPromptManuallyEdited] = useState<boolean>(Boolean(prefilledPrompt));
 
   const selectedDoa = RAMADHAN_DOA_PRESETS.find((d) => d.id === selectedDoaId) || null;
   const selectedHero = ISLAMIC_HERO_PRESETS.find((h) => h.id === selectedHeroId) || null;
@@ -102,15 +106,39 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
   const activeTwist = PLOT_TWIST_CHALLENGES[twistIdx % PLOT_TWIST_CHALLENGES.length];
 
   useEffect(() => {
-    if (prefilledPrompt) setEditableStoryboardPrompt(prefilledPrompt);
+    if (prefilledPrompt) {
+      setEditableStoryboardPrompt(prefilledPrompt);
+      setIsPromptManuallyEdited(true);
+    }
   }, [prefilledPrompt]);
 
   useEffect(() => {
     if (existingStoryboard) {
       setDraft(existingStoryboard);
       setLatarCerita(existingStoryboard.latarCerita);
+      const savedLen = existingStoryboard.scenes?.length;
+      if (savedLen === 3 || savedLen === 4 || savedLen === 5) {
+        setSceneCount(savedLen);
+      }
     }
   }, [existingStoryboard]);
+
+  useEffect(() => {
+    if (isPromptManuallyEdited) return;
+    setEditableStoryboardPrompt(
+      buildStoryboardPromptTemplate(latarCerita, konflikCerita, pesanMoral, sceneCount, extraStoryNote)
+    );
+  }, [
+    isPromptManuallyEdited,
+    latarCerita,
+    konflikCerita,
+    pesanMoral,
+    sceneCount,
+    extraStoryNote,
+    character?.namaKarakter,
+    character?.promptKonsistensi,
+    character?.propertiAndalan,
+  ]);
 
   const handleCopyTemplate = async () => {
     try {
@@ -361,11 +389,12 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                   type="button"
                   onClick={() => {
                     setSceneCount(opt.count);
+                    setIsPromptManuallyEdited(false);
                     setEditableStoryboardPrompt(
-                      buildStoryboardPromptTemplate(latarCerita, konflikCerita, pesanMoral, opt.count)
+                      buildStoryboardPromptTemplate(latarCerita, konflikCerita, pesanMoral, opt.count, extraStoryNote)
                     );
                     setStatusMsg(
-                      `Jumlah adegan diubah ke ${opt.count} adegan (±${opt.count * 10} kredit Flow ≤ 50) dengan percakapan Bahasa Indonesia.`
+                      `Jumlah adegan diubah ke ${opt.count} adegan (±${opt.count * 10} kredit Flow ≤ 50, rasio 16:9, 100% Bahasa Indonesia).`
                     );
                   }}
                   className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
@@ -407,8 +436,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             onClick={() => {
               setKonflikCerita(activeTwist.konflik);
               setPesanMoral(activeTwist.pesan);
+              setExtraStoryNote('');
+              setIsPromptManuallyEdited(false);
               setEditableStoryboardPrompt(
-                buildStoryboardPromptTemplate(latarCerita, activeTwist.konflik, activeTwist.pesan, sceneCount)
+                buildStoryboardPromptTemplate(latarCerita, activeTwist.konflik, activeTwist.pesan, sceneCount, '')
               );
               setStatusMsg(`Plot Twist "${activeTwist.judul}" dimasukkan ke ide cerita dan prompt ${sceneCount} adegan!`);
             }}
@@ -457,21 +488,25 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                       key={doa.id}
                       type="button"
                       onClick={() => {
+                        const nextPesan = `${doa.pesanMoral} serta membiasakan ${doa.judul}`;
+                        const nextNote = `Pada adegan penutup, tokoh membaca ${doa.judul} dengan doa "${doa.latin}" dan arti Bahasa Indonesia: "${doa.arti}".`;
                         setSelectedDoaId(doa.id);
                         setSelectedHeroId('');
                         setLatarCerita(doa.latarCerita);
                         setKonflikCerita(doa.konflikCerita);
-                        setPesanMoral(`${doa.pesanMoral} serta membiasakan ${doa.judul}`);
+                        setPesanMoral(nextPesan);
+                        setExtraStoryNote(nextNote);
+                        setIsPromptManuallyEdited(false);
                         setEditableStoryboardPrompt(
                           buildStoryboardPromptTemplate(
                             doa.latarCerita,
                             doa.konflikCerita,
-                            `${doa.pesanMoral} serta membiasakan ${doa.judul}`,
+                            nextPesan,
                             sceneCount,
-                            `Pada adegan penutup, tokoh membaca ${doa.judul} dengan percakapan Bahasa Indonesia/doa: "${doa.latin}" ("${doa.arti}").`
+                            nextNote
                           )
                         );
-                        setStatusMsg(`Misi "${doa.judul}" siap (${sceneCount} adegan, ≤50 kredit Flow)!`);
+                        setStatusMsg(`Misi "${doa.judul}" siap (${sceneCount} adegan, 16:9, ≤50 kredit Flow)!`);
                       }}
                       className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                         active
@@ -507,21 +542,24 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                       key={hero.id}
                       type="button"
                       onClick={() => {
+                        const nextNote = `Tokoh meneladani ${hero.nama} (${hero.julukan}).`;
                         setSelectedHeroId(hero.id);
                         setSelectedDoaId('');
                         setLatarCerita(hero.latarCerita);
                         setKonflikCerita(hero.konflikCerita);
                         setPesanMoral(hero.pesanMoral);
+                        setExtraStoryNote(nextNote);
+                        setIsPromptManuallyEdited(false);
                         setEditableStoryboardPrompt(
                           buildStoryboardPromptTemplate(
                             hero.latarCerita,
                             hero.konflikCerita,
                             hero.pesanMoral,
                             sceneCount,
-                            `Tokoh meneladani ${hero.nama} (${hero.julukan}).`
+                            nextNote
                           )
                         );
-                        setStatusMsg(`Kisah teladan "${hero.nama}" siap (${sceneCount} adegan, ≤50 kredit Flow)!`);
+                        setStatusMsg(`Kisah teladan "${hero.nama}" siap (${sceneCount} adegan, 16:9, ≤50 kredit Flow)!`);
                       }}
                       className={`min-h-[48px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                         active
@@ -564,10 +602,12 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                 setLatarCerita(l.text);
                 setKonflikCerita(k.text);
                 setPesanMoral(p.text);
+                setExtraStoryNote('');
+                setIsPromptManuallyEdited(false);
                 setEditableStoryboardPrompt(
-                  buildStoryboardPromptTemplate(l.text, k.text, p.text, sceneCount)
+                  buildStoryboardPromptTemplate(l.text, k.text, p.text, sceneCount, '')
                 );
-                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap (${sceneCount} adegan, ≤50 kredit Flow)!`);
+                setStatusMsg(`Kartu "${l.label} + ${k.label} + ${p.label}" siap (${sceneCount} adegan, 16:9, ≤50 kredit Flow)!`);
               }}
               className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-200 text-xs font-bold hover:bg-sky-500/25 cursor-pointer"
             >
@@ -585,8 +625,9 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     type="button"
                     onClick={() => {
                       setLatarCerita(item.text);
+                      setIsPromptManuallyEdited(false);
                       setEditableStoryboardPrompt(
-                        buildStoryboardPromptTemplate(item.text, konflikCerita, pesanMoral, sceneCount)
+                        buildStoryboardPromptTemplate(item.text, konflikCerita, pesanMoral, sceneCount, extraStoryNote)
                       );
                     }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
@@ -609,8 +650,9 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     type="button"
                     onClick={() => {
                       setKonflikCerita(item.text);
+                      setIsPromptManuallyEdited(false);
                       setEditableStoryboardPrompt(
-                        buildStoryboardPromptTemplate(latarCerita, item.text, pesanMoral, sceneCount)
+                        buildStoryboardPromptTemplate(latarCerita, item.text, pesanMoral, sceneCount, extraStoryNote)
                       );
                     }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
@@ -633,8 +675,9 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
                     type="button"
                     onClick={() => {
                       setPesanMoral(item.text);
+                      setIsPromptManuallyEdited(false);
                       setEditableStoryboardPrompt(
-                        buildStoryboardPromptTemplate(latarCerita, konflikCerita, item.text, sceneCount)
+                        buildStoryboardPromptTemplate(latarCerita, konflikCerita, item.text, sceneCount, extraStoryNote)
                       );
                     }}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
@@ -659,7 +702,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             <input
               type="text"
               value={latarCerita}
-              onChange={(e) => setLatarCerita(e.target.value)}
+              onChange={(e) => {
+                setLatarCerita(e.target.value);
+                setIsPromptManuallyEdited(false);
+              }}
               className="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-[#070B14] text-slate-100 text-sm"
             />
           </div>
@@ -670,7 +716,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             <input
               type="text"
               value={konflikCerita}
-              onChange={(e) => setKonflikCerita(e.target.value)}
+              onChange={(e) => {
+                setKonflikCerita(e.target.value);
+                setIsPromptManuallyEdited(false);
+              }}
               className="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-[#070B14] text-slate-100 text-sm"
             />
           </div>
@@ -681,7 +730,10 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             <input
               type="text"
               value={pesanMoral}
-              onChange={(e) => setPesanMoral(e.target.value)}
+              onChange={(e) => {
+                setPesanMoral(e.target.value);
+                setIsPromptManuallyEdited(false);
+              }}
               className="w-full px-3.5 py-2 rounded-xl border border-white/15 bg-[#070B14] text-slate-100 text-sm"
             />
           </div>
@@ -689,13 +741,29 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-bold text-slate-200">
-              Template Prompt Storyboard (Edit Sendiri atau Salin ke Perangkatmu)
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-xs font-bold text-slate-200">
+                Template Prompt Storyboard (Edit Sendiri atau Salin ke Perangkatmu)
+              </label>
+              <span
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                  isPromptManuallyEdited
+                    ? 'bg-amber-400/15 border-amber-400/35 text-amber-200'
+                    : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                }`}
+              >
+                {isPromptManuallyEdited ? 'Diedit manual' : 'Sinkron otomatis'}
+              </span>
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setEditableStoryboardPrompt(buildStoryboardPromptTemplate())}
+                onClick={() => {
+                  setIsPromptManuallyEdited(false);
+                  setEditableStoryboardPrompt(
+                    buildStoryboardPromptTemplate(latarCerita, konflikCerita, pesanMoral, sceneCount, extraStoryNote)
+                  );
+                }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 bg-white/5 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -712,9 +780,12 @@ export const StoryboardSection: React.FC<StoryboardSectionProps> = ({
             </div>
           </div>
           <textarea
-            rows={4}
+            rows={5}
             value={editableStoryboardPrompt}
-            onChange={(e) => setEditableStoryboardPrompt(e.target.value)}
+            onChange={(e) => {
+              setEditableStoryboardPrompt(e.target.value);
+              setIsPromptManuallyEdited(true);
+            }}
             className="w-full p-3.5 rounded-xl border border-white/15 bg-[#070B14] font-mono text-xs text-sky-200 leading-relaxed"
           />
         </div>
